@@ -1,0 +1,46 @@
+{
+  "job": "wsjob-npszpx3dupuqdbhhxxbgso",
+  "tiles": 40,
+  "trials": [
+    {
+      "mode": "direct",
+      "direction": "gtw",
+      "seconds": 2250.6031447160058,
+      "sha256": "808879c31db870e412e7cbeea4d4c321937f4a5db5e918f4237add8c1e7b68b3",
+      "source_shape": [
+        400000,
+        2502559
+      ],
+      "nnz": 10550430891,
+      "payload_bytes": 10906667406,
+      "reference_sha256": "83c5d4bb5452f8bb61649138115ee3babe85ac6ec7495fadc4ae6de53b2837b8",
+      "device_layout_sha256": "946a4db6efa1ca67a76ebaf455851371ab2ad9b63fcd776f2fcf8889e0ca89a5",
+      "zstandard_binding": "0.23.0",
+      "zstd_version": [
+        1,
+        5,
+        6
+      ]
+    },
+    {
+      "mode": "two-step",
+      "direction": "gtw",
+      "seconds": 2946.4899931869004,
+      "sha256": "808879c31db870e412e7cbeea4d4c321937f4a5db5e918f4237add8c1e7b68b3",
+      "source_shape": [
+        400000,
+        2502559
+      ],
+      "nnz": 10550430891,
+      "payload_bytes": 10906667406,
+      "reference_sha256": "83c5d4bb5452f8bb61649138115ee3babe85ac6ec7495fadc4ae6de53b2837b8",
+      "device_layout_sha256": "946a4db6efa1ca67a76ebaf455851371ab2ad9b63fcd776f2fcf8889e0ca89a5",
+      "zstandard_binding": "0.23.0",
+      "zstd_version": [
+        1,
+        5,
+        6
+      ]
+    }
+  ]
+}

@@ -1,0 +1,362 @@
+// pe_program.csl — mapbench. cfg = [mode, n]. Each mode is ONE @map site, the element callback copied from
+// trsv/dld/pe_program.csl (odd modes, "e": element indices as built today) or its byte-offset form (even modes, "b":
+// the table holds index * 4 and the callback indexes a [*]u8 view, Cerebras' suggestion). times[0..2] / [3..5] = TSC
+// before / after the @map. Tables (host): pk = slot | pos << 16 (i32, PACKNZ), rc = slot*4 | (pos*4) << 16 (u32),
+// pku = pk as u32 (loc_add's element pairs), pos = element index (i32), posb = pos * 4 (i32); mode 99 fills the u16 tables from pos / posb.
+//   1/2   scatter_add_pk   acc[slot] += buf[pos]                (UP apply, PACKNZ, unit values)
+//   3/4   scatter_fma_pk   acc[slot] += val * buf[pos]          (UP apply, valued)
+//   5/6   loc_add          buf[lo] += buf[hi]                    (diagonal local solve, u32 pairs)
+//   7/8   loc_fma          buf[lo] += val * buf[hi]
+//   9/10  gather_add_pk    buf[pos] += acc[slot]                (mirror DOWN pack: the same table read the other way)
+//  11/12  gather_fma_pk    buf[pos] += val * acc[slot]
+//  13/14  scatter_store    acc[pos] = val                       (pack, i32 positions)
+//  15/16  scatter_store16  acc[pos] = val                       (pack, RP16 u16 positions)
+//  17/18  gather_slot32    out = buf[pos]  -> acc[k]            (mirror DOWN unpack, i32 positions)
+//  21 / 23 / 25  modes 2 / 4 / 10 with the byte table in an i32 array (rci) and @bitcast(u32, q): the DLD storage
+//  19/20  gather_slot16    out = buf[pos]  -> acc[k]            (u16 positions)
+//  31 / 32  mode 2 with two nonzeros per callback (sa2_seq / sa2_ld: loads first; slots distinct in a pair)
+param memcpy_params;
+param N: u16;
+param NA: u16;
+param NB: u16;
+
+const sys_mod   = @import_module("<memcpy/memcpy>", memcpy_params);
+const timestamp = @import_module("<time>");
+
+var cfg   = @zeros([4]u32);
+var pk    = @zeros([N]i32);
+var rc    = @zeros([N]u32);
+var pku   = @zeros([N]u32);
+var rci   = @zeros([N]i32);   // rc's bits in an i32 table (DLD nz_slot storage)
+var pos   = @zeros([N]i32);
+var posb  = @zeros([N]i32);
+var p16   = @zeros([N]u16);
+var pb16  = @zeros([N]u16);
+var val   = @zeros([N]f32);
+var acc   = @zeros([NA]f32);
+var buf   = @zeros([NB]f32);
+var times = @zeros([8]u32);
+var ts0   = @zeros([timestamp.tsc_size_words]u16);
+var ts1   = @zeros([timestamp.tsc_size_words]u16);
+
+var cfg_ptr:   [*]u32 = &cfg;
+var pk_ptr:    [*]i32 = &pk;
+var rc_ptr:    [*]u32 = &rc;
+var pku_ptr:   [*]u32 = &pku;
+var rci_ptr:   [*]i32 = &rci;
+var pos_ptr:   [*]i32 = &pos;
+var posb_ptr:  [*]i32 = &posb;
+var val_ptr:   [*]f32 = &val;
+var acc_ptr:   [*]f32 = &acc;
+var buf_ptr:   [*]f32 = &buf;
+var times_ptr: [*]u32 = &times;
+
+// ---- today's callbacks (trsv/dld/pe_program.csl) ----
+fn scatter_add_pk(pr: i32, a: [*]f32, b: [*]f32) void { a[@as(u16, pr & 0xFFFF)] += b[@as(u16, pr >> 16)]; }
+fn scatter_fma_pk(pr: i32, v: f32, a: [*]f32, b: [*]f32) void { a[@as(u16, pr & 0xFFFF)] += v * b[@as(u16, pr >> 16)]; }
+fn loc_add(pr: u32, b: [*]f32) void {
+  const d: u16 = @as(u16, pr & 0xFFFF);
+  const s: u16 = @as(u16, pr >> 16);
+  b[d] += b[s];
+}
+fn loc_fma(pr: u32, v: f32, b: [*]f32) void {
+  const d: u16 = @as(u16, pr & 0xFFFF);
+  const s: u16 = @as(u16, pr >> 16);
+  b[d] += v * b[s];
+}
+fn gather_add_pk(pr: i32, w: [*]f32, p: [*]f32) void { p[@as(u16, pr >> 16)] += w[@as(u16, pr & 0xFFFF)]; }
+fn gather_fma_pk(pr: i32, v: f32, w: [*]f32, p: [*]f32) void { p[@as(u16, pr >> 16)] += v * w[@as(u16, pr & 0xFFFF)]; }
+fn scatter_store(q: i32, v: f32, o: [*]f32) void { o[@as(u16, q)] = v; }
+fn scatter_store16(q: u16, v: f32, o: [*]f32) void { o[q] = v; }
+fn gather_slot32(q: i32, b: [*]f32) f32 { return b[@as(u16, q)]; }
+fn gather_slot16(q: u16, b: [*]f32) f32 { return b[q]; }
+
+// ---- byte-offset forms ----
+fn scatter_add_b(r: u32, a: [*]f32, b: [*]f32) void {
+  const ab = @ptrcast([*]u8, a);
+  const bb = @ptrcast([*]u8, b);
+  @ptrcast(*f32, &ab[@as(u16, r & 0xFFFF)]).* += @ptrcast(*f32, &bb[@as(u16, r >> 16)]).*;
+}
+fn scatter_fma_b(r: u32, v: f32, a: [*]f32, b: [*]f32) void {
+  const ab = @ptrcast([*]u8, a);
+  const bb = @ptrcast([*]u8, b);
+  @ptrcast(*f32, &ab[@as(u16, r & 0xFFFF)]).* += v * @ptrcast(*f32, &bb[@as(u16, r >> 16)]).*;
+}
+fn loc_add_b(r: u32, b: [*]f32) void {
+  const bb = @ptrcast([*]u8, b);
+  @ptrcast(*f32, &bb[@as(u16, r & 0xFFFF)]).* += @ptrcast(*f32, &bb[@as(u16, r >> 16)]).*;
+}
+fn loc_fma_b(r: u32, v: f32, b: [*]f32) void {
+  const bb = @ptrcast([*]u8, b);
+  @ptrcast(*f32, &bb[@as(u16, r & 0xFFFF)]).* += v * @ptrcast(*f32, &bb[@as(u16, r >> 16)]).*;
+}
+fn gather_add_b(r: u32, w: [*]f32, p: [*]f32) void {
+  const wb = @ptrcast([*]u8, w);
+  const pb = @ptrcast([*]u8, p);
+  @ptrcast(*f32, &pb[@as(u16, r >> 16)]).* += @ptrcast(*f32, &wb[@as(u16, r & 0xFFFF)]).*;
+}
+fn gather_fma_b(r: u32, v: f32, w: [*]f32, p: [*]f32) void {
+  const wb = @ptrcast([*]u8, w);
+  const pb = @ptrcast([*]u8, p);
+  @ptrcast(*f32, &pb[@as(u16, r >> 16)]).* += v * @ptrcast(*f32, &wb[@as(u16, r & 0xFFFF)]).*;
+}
+fn scatter_store_b(q: i32, v: f32, o: [*]f32) void {
+  const ob = @ptrcast([*]u8, o);
+  @ptrcast(*f32, &ob[@as(u16, q)]).* = v;
+}
+fn scatter_store16_b(q: u16, v: f32, o: [*]f32) void {
+  const ob = @ptrcast([*]u8, o);
+  @ptrcast(*f32, &ob[q]).* = v;
+}
+fn gather_slot32_b(q: i32, b: [*]f32) f32 {
+  const bb = @ptrcast([*]u8, b);
+  return @ptrcast(*f32, &bb[@as(u16, q)]).*;
+}
+fn gather_slot16_b(q: u16, b: [*]f32) f32 {
+  const bb = @ptrcast([*]u8, b);
+  return @ptrcast(*f32, &bb[q]).*;
+}
+
+fn scatter_add_bi(q: i32, a: [*]f32, b: [*]f32) void {
+  const r: u32 = @bitcast(u32, q);
+  const ab = @ptrcast([*]u8, a);
+  const bb = @ptrcast([*]u8, b);
+  @ptrcast(*f32, &ab[@as(u16, r & 0xFFFF)]).* += @ptrcast(*f32, &bb[@as(u16, r >> 16)]).*;
+}
+fn scatter_fma_bi(q: i32, v: f32, a: [*]f32, b: [*]f32) void {
+  const r: u32 = @bitcast(u32, q);
+  const ab = @ptrcast([*]u8, a);
+  const bb = @ptrcast([*]u8, b);
+  @ptrcast(*f32, &ab[@as(u16, r & 0xFFFF)]).* += v * @ptrcast(*f32, &bb[@as(u16, r >> 16)]).*;
+}
+fn gather_add_bi(q: i32, w: [*]f32, p: [*]f32) void {
+  const r: u32 = @bitcast(u32, q);
+  const wb = @ptrcast([*]u8, w);
+  const pb = @ptrcast([*]u8, p);
+  @ptrcast(*f32, &pb[@as(u16, r >> 16)]).* += @ptrcast(*f32, &wb[@as(u16, r & 0xFFFF)]).*;
+}
+
+fn stamp(t: *[timestamp.tsc_size_words]u16, at: u16) void {
+  timestamp.get_timestamp(t);
+  times[at] = @as(u32, t.*[0]);
+  times[at + 1] = @as(u32, t.*[1]);
+  times[at + 2] = @as(u32, t.*[2]);
+}
+
+fn m1(n: u16) void {
+  const pk_d   = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> pk[k] }), n);
+  @map(scatter_add_pk, pk_d, &acc, &buf);
+}
+
+fn m2(n: u16) void {
+  const rc_d   = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> rc[k] }), n);
+  @map(scatter_add_b, rc_d, &acc, &buf);
+}
+
+fn m3(n: u16) void {
+  const pk_d   = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> pk[k] }), n);
+  const val_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> val[k] }), n);
+  @map(scatter_fma_pk, pk_d, val_d, &acc, &buf);
+}
+
+fn m4(n: u16) void {
+  const rc_d   = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> rc[k] }), n);
+  const val_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> val[k] }), n);
+  @map(scatter_fma_b, rc_d, val_d, &acc, &buf);
+}
+
+fn m5(n: u16) void {
+  const pku_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> pku[k] }), n);
+  @map(loc_add, pku_d, &buf);
+}
+
+fn m6(n: u16) void {
+  const rc_d   = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> rc[k] }), n);
+  @map(loc_add_b, rc_d, &buf);
+}
+
+fn m7(n: u16) void {
+  const pku_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> pku[k] }), n);
+  const val_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> val[k] }), n);
+  @map(loc_fma, pku_d, val_d, &buf);
+}
+
+fn m8(n: u16) void {
+  const rc_d   = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> rc[k] }), n);
+  const val_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> val[k] }), n);
+  @map(loc_fma_b, rc_d, val_d, &buf);
+}
+
+fn m9(n: u16) void {
+  const pk_d   = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> pk[k] }), n);
+  @map(gather_add_pk, pk_d, &acc, &buf);
+}
+
+fn m10(n: u16) void {
+  const rc_d   = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> rc[k] }), n);
+  @map(gather_add_b, rc_d, &acc, &buf);
+}
+
+fn m11(n: u16) void {
+  const pk_d   = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> pk[k] }), n);
+  const val_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> val[k] }), n);
+  @map(gather_fma_pk, pk_d, val_d, &acc, &buf);
+}
+
+fn m12(n: u16) void {
+  const rc_d   = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> rc[k] }), n);
+  const val_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> val[k] }), n);
+  @map(gather_fma_b, rc_d, val_d, &acc, &buf);
+}
+
+fn m13(n: u16) void {
+  const pos_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> pos[k] }), n);
+  const val_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> val[k] }), n);
+  @map(scatter_store, pos_d, val_d, &acc);
+}
+
+fn m14(n: u16) void {
+  const posb_d = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> posb[k] }), n);
+  const val_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> val[k] }), n);
+  @map(scatter_store_b, posb_d, val_d, &acc);
+}
+
+fn m15(n: u16) void {
+  const p16_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> p16[k] }), n);
+  const val_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> val[k] }), n);
+  @map(scatter_store16, p16_d, val_d, &acc);
+}
+
+fn m16(n: u16) void {
+  const pb16_d = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> pb16[k] }), n);
+  const val_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> val[k] }), n);
+  @map(scatter_store16_b, pb16_d, val_d, &acc);
+}
+
+fn m17(n: u16) void {
+  const pos_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> pos[k] }), n);
+  const out_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> acc[k] }), n);
+  @map(gather_slot32, pos_d, &buf, out_d);
+}
+
+fn m18(n: u16) void {
+  const posb_d = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> posb[k] }), n);
+  const out_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> acc[k] }), n);
+  @map(gather_slot32_b, posb_d, &buf, out_d);
+}
+
+fn m19(n: u16) void {
+  const p16_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> p16[k] }), n);
+  const out_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> acc[k] }), n);
+  @map(gather_slot16, p16_d, &buf, out_d);
+}
+
+fn m20(n: u16) void {
+  const pb16_d = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> pb16[k] }), n);
+  const out_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> acc[k] }), n);
+  @map(gather_slot16_b, pb16_d, &buf, out_d);
+}
+
+fn m21(n: u16) void {
+  const rci_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> rci[k] }), n);
+  @map(scatter_add_bi, rci_d, &acc, &buf);
+}
+fn m23(n: u16) void {
+  const rci_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> rci[k] }), n);
+  const val_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> val[k] }), n);
+  @map(scatter_fma_bi, rci_d, val_d, &acc, &buf);
+}
+fn m25(n: u16) void {
+  const rci_d  = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N} -> rci[k] }), n);
+  @map(gather_add_bi, rci_d, &acc, &buf);
+}
+
+// ---- two nonzeros per callback: the table's even / odd elements by two stride-2 DSDs ----
+// sa2_seq: the two adds in order (any table). sa2_ld: both loads first, then both stores (the compiler may fill the
+// R6 stalls of one element with the other's work); needs slot(2k) != slot(2k+1), which the host arranges.
+fn sa2_seq(r1: u32, r2: u32, a: [*]f32, b: [*]f32) void {
+  const ab = @ptrcast([*]u8, a);
+  const bb = @ptrcast([*]u8, b);
+  @ptrcast(*f32, &ab[@as(u16, r1 & 0xFFFF)]).* += @ptrcast(*f32, &bb[@as(u16, r1 >> 16)]).*;
+  @ptrcast(*f32, &ab[@as(u16, r2 & 0xFFFF)]).* += @ptrcast(*f32, &bb[@as(u16, r2 >> 16)]).*;
+}
+fn sa2_ld(r1: u32, r2: u32, a: [*]f32, b: [*]f32) void {
+  const ab = @ptrcast([*]u8, a);
+  const bb = @ptrcast([*]u8, b);
+  const y1 = @ptrcast(*f32, &ab[@as(u16, r1 & 0xFFFF)]);
+  const y2 = @ptrcast(*f32, &ab[@as(u16, r2 & 0xFFFF)]);
+  const x1: f32 = @ptrcast(*f32, &bb[@as(u16, r1 >> 16)]).*;
+  const x2: f32 = @ptrcast(*f32, &bb[@as(u16, r2 >> 16)]).*;
+  const v1: f32 = y1.* + x1;
+  const v2: f32 = y2.* + x2;
+  y1.* = v1;
+  y2.* = v2;
+}
+fn m31(n: u16) void {
+  const e_d = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N / 2} -> rc[2 * k] }), n / 2);
+  const o_d = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N / 2} -> rc[2 * k + 1] }), n / 2);
+  @map(sa2_seq, e_d, o_d, &acc, &buf);
+}
+fn m32(n: u16) void {
+  const e_d = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N / 2} -> rc[2 * k] }), n / 2);
+  const o_d = @set_dsd_length(@get_dsd(mem1d_dsd, .{ .tensor_access = |k|{N / 2} -> rc[2 * k + 1] }), n / 2);
+  @map(sa2_ld, e_d, o_d, &acc, &buf);
+}
+
+fn fill16() void {
+  var k: u16 = 0;
+  while (k < N) : (k += 1) {
+    p16[k] = @as(u16, pos[k]);
+    pb16[k] = @as(u16, posb[k]);
+  }
+}
+
+fn run_mode() void {
+  const mode: u32 = cfg[0];
+  const n: u16 = @as(u16, cfg[1]);
+  if (mode == 99) { fill16(); }
+  timestamp.enable_tsc();
+  stamp(&ts0, 0);
+  if (mode == 1) { m1(n); }
+  if (mode == 2) { m2(n); }
+  if (mode == 3) { m3(n); }
+  if (mode == 4) { m4(n); }
+  if (mode == 5) { m5(n); }
+  if (mode == 6) { m6(n); }
+  if (mode == 7) { m7(n); }
+  if (mode == 8) { m8(n); }
+  if (mode == 9) { m9(n); }
+  if (mode == 10) { m10(n); }
+  if (mode == 11) { m11(n); }
+  if (mode == 12) { m12(n); }
+  if (mode == 13) { m13(n); }
+  if (mode == 14) { m14(n); }
+  if (mode == 15) { m15(n); }
+  if (mode == 16) { m16(n); }
+  if (mode == 17) { m17(n); }
+  if (mode == 18) { m18(n); }
+  if (mode == 19) { m19(n); }
+  if (mode == 20) { m20(n); }
+  if (mode == 21) { m21(n); }
+  if (mode == 23) { m23(n); }
+  if (mode == 25) { m25(n); }
+  if (mode == 31) { m31(n); }
+  if (mode == 32) { m32(n); }
+  stamp(&ts1, 3);
+  sys_mod.unblock_cmd_stream();
+}
+
+comptime {
+  @export_symbol(cfg_ptr, "cfg");
+  @export_symbol(pk_ptr, "pk");
+  @export_symbol(rc_ptr, "rc");
+  @export_symbol(pku_ptr, "pku");
+  @export_symbol(rci_ptr, "rci");
+  @export_symbol(pos_ptr, "pos");
+  @export_symbol(posb_ptr, "posb");
+  @export_symbol(val_ptr, "val");
+  @export_symbol(acc_ptr, "acc");
+  @export_symbol(buf_ptr, "buf");
+  @export_symbol(times_ptr, "times");
+  @export_symbol(run_mode);
+}

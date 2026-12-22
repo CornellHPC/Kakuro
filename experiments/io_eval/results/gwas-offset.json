@@ -1,0 +1,125 @@
+{
+  "platform": "Local Mac, Linux Cerebras SDK 1.4 fabric simulator; compiled four-person UP fixture",
+  "baseline": "00c2f6f2bdd6480e0999e2962618af551e69f152",
+  "individuals": 4,
+  "variants": 4,
+  "base_phenotype": [
+    1.0,
+    1.0,
+    3.0,
+    5.0
+  ],
+  "control_shift": 8388608,
+  "raw_slopes": [
+    -1.0,
+    -3.0,
+    0.6666666666666666,
+    0.18181818181818182
+  ],
+  "raw_p": [
+    0.4777670321329065,
+    0.09546596626670913,
+    0.8259223440443022,
+    0.9090909090909091
+  ],
+  "reference_slopes": [
+    -1.0,
+    -3.0,
+    2.0,
+    -0.18181818181818182
+  ],
+  "reference_p": [
+    0.4777670321329065,
+    0.0954659662667091,
+    0.4777670321329065,
+    0.9090909090909091
+  ],
+  "independent_reference": "scipy.stats.linregress on each diploid dosage column",
+  "controls": [
+    {
+      "case": "ordinary-control",
+      "added_constant": 0,
+      "observed_phenotype_offset": 0.0,
+      "product_bytes": 32,
+      "product_file": "products.npy",
+      "max_abs_vs_scipy": {
+        "COUNT": 0.0,
+        "BETA": 0.0,
+        "B0": 0.0,
+        "SE": 1.1102230246251565e-16,
+        "R2": 1.1102230246251565e-16,
+        "T": 4.440892098500626e-16,
+        "P": 1.3877787807814457e-17
+      },
+      "statistics_sha256": "5734965645e952e3037f7647f8adabbc24e21328c236dec5acc9d3e2109eb499"
+    },
+    {
+      "case": "centered-ordinary",
+      "added_constant": 0,
+      "observed_phenotype_offset": 2.5,
+      "product_bytes": 32,
+      "product_file": "centered-products.npy",
+      "max_abs_vs_scipy": {
+        "COUNT": 0.0,
+        "BETA": 0.0,
+        "B0": 0.0,
+        "SE": 1.1102230246251565e-16,
+        "R2": 1.1102230246251565e-16,
+        "T": 4.440892098500626e-16,
+        "P": 1.3877787807814457e-17
+      },
+      "statistics_sha256": "5734965645e952e3037f7647f8adabbc24e21328c236dec5acc9d3e2109eb499"
+    },
+    {
+      "case": "centered-shift",
+      "added_constant": 8388608,
+      "observed_phenotype_offset": 8388610.5,
+      "product_bytes": 32,
+      "product_file": "centered-products.npy",
+      "max_abs_vs_scipy": {
+        "COUNT": 0.0,
+        "BETA": 0.0,
+        "B0": 0.0,
+        "SE": 1.1102230246251565e-16,
+        "R2": 1.1102230246251565e-16,
+        "T": 4.440892098500626e-16,
+        "P": 1.3877787807814457e-17
+      },
+      "statistics_sha256": "344d588cb1d0e3adbb9ad4bdaba7ee7b043f269435727e61a481adf038a2bf50"
+    },
+    {
+      "case": "cached-shift",
+      "added_constant": 8388608,
+      "observed_phenotype_offset": 8388610.5,
+      "product_bytes": 16,
+      "product_file": "centered-products.npy",
+      "max_abs_vs_scipy": {
+        "COUNT": 0.0,
+        "BETA": 0.0,
+        "B0": 0.0,
+        "SE": 1.1102230246251565e-16,
+        "R2": 1.1102230246251565e-16,
+        "T": 4.440892098500626e-16,
+        "P": 1.3877787807814457e-17
+      },
+      "statistics_sha256": "344d588cb1d0e3adbb9ad4bdaba7ee7b043f269435727e61a481adf038a2bf50"
+    },
+    {
+      "case": "centered-fp64",
+      "added_constant": 1073741824,
+      "observed_phenotype_offset": 1073741826.5,
+      "product_bytes": 16,
+      "product_file": "centered-products.npy",
+      "max_abs_vs_scipy": {
+        "COUNT": 0.0,
+        "BETA": 0.0,
+        "B0": 0.0,
+        "SE": 1.1102230246251565e-16,
+        "R2": 1.1102230246251565e-16,
+        "T": 4.440892098500626e-16,
+        "P": 1.3877787807814457e-17
+      },
+      "statistics_sha256": "b24c8045a1ec94c893b95b3b1570e7efce8c00bedbda97d33ca1ffcd71b5f566"
+    }
+  ]
+}

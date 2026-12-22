@@ -1,0 +1,11 @@
+GEN	0	0	dld_io.py:126
+DRAW	0	random	(1344,)	float32	568bdbd34386d3b73626f0c7b8a463ebab69d87c942617723cb145af79af256b	dld_io.py:128
+DRAW	0	integers	(900,)	int64	2871bddd3f03ed7108d21fb9ef191363006a076e11d5589217a7b49b7645eb97	dld_io.py:129
+GEN	1	1	run_dld_test.py:267
+DRAW	1	random	(900,)	float64	7aeb3ec60b073187631beaa283cdaf10f372d6a2a73b2cc6bd1b13aee1063fc6	run_dld_test.py:268
+DRAW	1	random	(900,)	float64	7824cc843aa77b2818d671d275ccddd893ea50f6f7466e74e9040ea39667944b	run_dld_test.py:270
+PACK	plan.build_buffers	900	5f76139e20d72f02cafaedcf3aedd568860104bd087cbb66645fb44bcf30a9f6	run_dld_test.py:284
+PACK	plan.pack_x	900	5f76139e20d72f02cafaedcf3aedd568860104bd087cbb66645fb44bcf30a9f6	dld_plan.py:1297
+PACK	io.pack_x	900	5f76139e20d72f02cafaedcf3aedd568860104bd087cbb66645fb44bcf30a9f6	run_dld_test.py:1198
+PACK	io.pack_x	900	72fd2f53f9031c4163880a44d9dff2c0bf7d2454fa816adc25a35a123c3e065f	run_dld_test.py:1198
+END

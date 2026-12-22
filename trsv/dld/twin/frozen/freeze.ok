@@ -1,0 +1,6 @@
+FROZEN 2026-12-13T23:17:07Z
+note: cmap=18.08 kept: placements redone with 15.95 change the lane total by -0.11 pct (1M chr21) and +0.71 pct (1000G chr10), below the 1 pct rule (cmap_check). go=14 go-start builds scored, twin error -0.68..+1.60 pct, mean +0.05, mean abs 0.38 (fN_chr11b +1.60 the largest, not explained); 2 host-start builds -0.33 and +0.20; all 16: mean abs 0.37, max 1.60 (bar 1.0 and 2.0): no go bias beyond the bar. kernel=square eb31605, PCA 382af16; MAP2 (pair map) rejected by the chip A/B m2ab (chr21 -0.09 pct, chr1 -0.65 pct; rule 1 pct on both), which overrules the ELAST3 pair rows (-2.58 and -1.18 pct by the twin). lanczos=CGS1 not tried (changes f32 numerics, unverified at 136+ steps). lane=fit5: 16 no-log builds mean abs 2.57 pct, max 5.62 (chr9, chr11, chr5 about 5 pct low, known).
+kernel_square=eb31605 kernel_pca=382af16 twin_tree=388c964
+twin: pool=fb2bcdda3760606976ddb7a6818b1fffd3c4c4f5 ev_log=55.05 mark=33.88
+lane: 43.6449,3.5602,429.4761,3.5866,911.1802,0.0000,0.5186
+floors: c9473b9777a3d233e8d6bbedc7fe5fb2e9b236ad

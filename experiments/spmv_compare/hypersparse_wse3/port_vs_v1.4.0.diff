@@ -1,0 +1,284 @@
+diff -ru a/hypersparse_spmv/pe.csl b/hypersparse_spmv/pe.csl
+--- a/hypersparse_spmv/pe.csl	2026-10-15 22:06:08
++++ b/hypersparse_spmv/pe.csl	2026-10-15 22:06:08
+@@ -17,7 +17,8 @@
+ param f_callback : fn ()void;
+ 
+ param input_queues:[4]u16;
+-param output_queues:[2]u16;
++param output_queues:[4]u16;   // WSE-3 port: was [2] (TX_WEST/TX_EAST shared TX_NORTH/TX_SOUTH's queues)
++param ut_ids:[3]u16;          // WSE-3 port: explicit microthread IDs {rx_south, tx_west, tx_east}
+ 
+ // explicit DSR allocation
+ param dest_dsr_ids:[6]u16;
+@@ -152,8 +153,12 @@
+ const TX_SOUTH_Q: u16 = output_queues[1];
+ // reduction trains, corresponding rx and tx are not active simultaneously
+ // NOTE: the two phases are exclusive, so uthreads can actually be reused from north-south
+-const TX_WEST_Q: u16 = output_queues[0];
+-const TX_EAST_Q: u16 = output_queues[1];
++const TX_WEST_Q: u16 = output_queues[2];   // WSE-3 port: was output_queues[0]
++const TX_EAST_Q: u16 = output_queues[3];   // WSE-3 port: was output_queues[1]
++// WSE-3 port: microthread IDs; the defaults (= queue ID) would collide with concurrent ops
++const RX_SOUTH_UT = @get_ut_id(ut_ids[0]);
++const TX_WEST_UT = @get_ut_id(ut_ids[1]);
++const TX_EAST_UT = @get_ut_id(ut_ids[2]);
+ const RX_WEST_Q: u16 = input_queues[2];
+ const RX_EAST_Q: u16 = input_queues[3];
+ 
+@@ -204,7 +209,7 @@
+ // dest: 1, 2, 3, 4, 5, 6
+ // RX_NORTH_Q --> rx_north_dsd fabin (queue 4)
+ const rx_north_dsr = @get_dsr(dsr_src1, src1_dsr_ids[0]);
+-// RX_SOUTH_Q --> rx_south_dsd fabin (queue 1)
++// RX_SOUTH_Q --> rx_south_dsd fabin (queue 2; WSE-3 port, was 1)
+ const rx_south_dsr = @get_dsr(dsr_src1, src1_dsr_ids[1]);
+ // RX_WEST_Q --> rx_west_dsd fabin (queue 6)
+ const rx_west_dsr = @get_dsr(dsr_src1, src1_dsr_ids[2]);
+@@ -224,9 +229,9 @@
+ //                tx_south_ctrl_adv_dsd
+ //                tx_south_ctrl_rst_dsd
+ const tx_south_dsr = @get_dsr(dsr_dest, dest_dsr_ids[5]);
+-// TX_WEST_Q --> tx_west_dsd fabout (queue 2
++// TX_WEST_Q --> tx_west_dsd fabout (queue 4; WSE-3 port, was 2)
+ const tx_west_dsr = @get_dsr(dsr_dest, dest_dsr_ids[4]);
+-// TX_EAST_Q --> tx_east_dsd fabout (queue 3)
++// TX_EAST_Q --> tx_east_dsd fabout (queue 6; WSE-3 port, was 3)
+ const tx_east_dsr = @get_dsr(dsr_dest, dest_dsr_ids[5]);
+ 
+ // idea: TX_SOUTH_Q and TX_EAST_Q use the same output queue 3
+@@ -993,7 +998,7 @@
+         // lock the buffer
+         rx_south_buf_free[curr_rx_south_buf] = false;
+         rx_south_count -= 1;
+-        @load_to_dsr(rx_south_dsr, rx_south_dsd, .{ .async = true, .activate = curr_rx_south_done_task });
++        @load_to_dsr(rx_south_dsr, rx_south_dsd, .{ .async = true, .ut_id = RX_SOUTH_UT, .activate = curr_rx_south_done_task });
+         if (curr_rx_south_buf == 0) {
+             @load_to_dsr(mem1d_rx_south_dsr, north_buf0_dsd);
+             @mov32(mem1d_rx_south_dsr, rx_south_dsr, .{ .async = true, .priority = .{ .medium = true }});
+@@ -1284,7 +1289,7 @@
+             tx_west_task_state = 1;
+             is_tx_west_active = true;
+             // segment 1: send the valid size first
+-            @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .activate = tx_west_task });
++            @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .ut_id = TX_WEST_UT, .activate = tx_west_task });
+             if (curr_tx_west_buf == 0) {
+                 @load_to_dsr(mem1d_west_dsr, y_tx_west_buf0_len_dsd);
+                 @mov16(tx_west_dsr, mem1d_west_dsr, .{ .async = true, .priority = .{ .high = true }});
+@@ -1307,12 +1312,12 @@
+             }
+             if (tx_west_buf_off[0] == 0) {
+                 const y_rows_west_dsd = @set_dsd_length(y_rows_west_buf0_dsd, tx_west_buf0_len[0]);
+-                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .activate = tx_west_task });
++                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .ut_id = TX_WEST_UT, .activate = tx_west_task });
+                 @load_to_dsr(mem1d_west_dsr, y_rows_west_dsd);
+                 @mov16(tx_west_dsr, mem1d_west_dsr, .{ .async = true, .priority = .{ .high = true }});
+             } else {
+                 const y_rows_west_dsd = @increment_dsd_offset(@set_dsd_length(y_rows_west_buf0_dsd, tx_west_buf0_len[0]), tx_west_buf_off[0], u16);
+-                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .activate = tx_west_task });
++                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .ut_id = TX_WEST_UT, .activate = tx_west_task });
+                 @load_to_dsr(mem1d_west_dsr, y_rows_west_dsd);
+                 @mov16(tx_west_dsr, mem1d_west_dsr, .{ .async = true, .priority = .{ .high = true }});
+             }
+@@ -1323,12 +1328,12 @@
+             }
+             if (tx_west_buf_off[1] == 0) {
+                 const y_rows_west_dsd = @set_dsd_length(y_rows_west_buf1_dsd, tx_west_buf1_len[0]);
+-                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .activate = tx_west_task });
++                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .ut_id = TX_WEST_UT, .activate = tx_west_task });
+                 @load_to_dsr(mem1d_west_dsr, y_rows_west_dsd);
+                 @mov16(tx_west_dsr, mem1d_west_dsr, .{ .async = true, .priority = .{ .high = true }});
+             } else {
+                 const y_rows_west_dsd = @increment_dsd_offset(@set_dsd_length(y_rows_west_buf1_dsd, tx_west_buf1_len[0]), tx_west_buf_off[1], u16);
+-                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .activate = tx_west_task });
++                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .ut_id = TX_WEST_UT, .activate = tx_west_task });
+                 @load_to_dsr(mem1d_west_dsr, y_rows_west_dsd);
+                 @mov16(tx_west_dsr, mem1d_west_dsr, .{ .async = true, .priority = .{ .high = true }});
+             }
+@@ -1343,12 +1348,12 @@
+             }
+             if (tx_west_buf_off[0] == 0) {
+                 const y_vals_west_dsd = @set_dsd_length(y_vals_west_buf0_dsd, tx_west_buf0_len[0]);
+-                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .activate = tx_west_task });
++                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .ut_id = TX_WEST_UT, .activate = tx_west_task });
+                 @load_to_dsr(mem1d_west_dsr, y_vals_west_dsd);
+                 @mov32(tx_west_dsr, mem1d_west_dsr, .{ .async = true, .priority = .{ .high = true }});
+             } else {
+                 const y_vals_west_dsd = @increment_dsd_offset(@set_dsd_length(y_vals_west_buf0_dsd, tx_west_buf0_len[0]), tx_west_buf_off[0], f32);
+-                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .activate = tx_west_task });
++                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .ut_id = TX_WEST_UT, .activate = tx_west_task });
+                 @load_to_dsr(mem1d_west_dsr, y_vals_west_dsd);
+                 @mov32(tx_west_dsr, mem1d_west_dsr, .{ .async = true, .priority = .{ .high = true }});
+             }
+@@ -1359,12 +1364,12 @@
+             }
+             if (tx_west_buf_off[1] == 0) {
+                 const y_vals_west_dsd = @set_dsd_length(y_vals_west_buf1_dsd, tx_west_buf1_len[0]);
+-                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .activate = tx_west_task });
++                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .ut_id = TX_WEST_UT, .activate = tx_west_task });
+                 @load_to_dsr(mem1d_west_dsr, y_vals_west_dsd);
+                 @mov32(tx_west_dsr, mem1d_west_dsr, .{ .async = true, .priority = .{ .high = true }});
+             } else {
+                 const y_vals_west_dsd = @increment_dsd_offset(@set_dsd_length(y_vals_west_buf1_dsd, tx_west_buf1_len[0]), tx_west_buf_off[1], f32);
+-                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .activate = tx_west_task });
++                @load_to_dsr(tx_west_dsr, tx_west_dsd, .{ .async = true, .ut_id = TX_WEST_UT, .activate = tx_west_task });
+                 @load_to_dsr(mem1d_west_dsr, y_vals_west_dsd);
+                 @mov32(tx_west_dsr, mem1d_west_dsr, .{ .async = true, .priority = .{ .high = true }});
+             }
+@@ -1404,7 +1409,7 @@
+             tx_east_task_state = 1;
+             is_tx_east_active = true;
+             // segment 1: send the valid size first
+-            @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .activate = tx_east_task });
++            @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .ut_id = TX_EAST_UT, .activate = tx_east_task });
+             if (curr_tx_east_buf == 0) {
+                 @load_to_dsr(mem1d_east_dsr, y_tx_east_buf0_len_dsd);
+                 @mov16(tx_east_dsr, mem1d_east_dsr, .{ .async = true, .priority = .{ .high = true }});
+@@ -1427,12 +1432,12 @@
+             }
+             if (tx_east_buf_off[0] == 0) {
+                 const y_rows_east_dsd = @set_dsd_length(y_rows_east_buf0_dsd, tx_east_buf0_len[0]);
+-                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .activate = tx_east_task });
++                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .ut_id = TX_EAST_UT, .activate = tx_east_task });
+                 @load_to_dsr(mem1d_east_dsr, y_rows_east_dsd);
+                 @mov16(tx_east_dsr, mem1d_east_dsr, .{ .async = true, .priority = .{ .high = true }});
+             } else {
+                 const y_rows_east_dsd = @increment_dsd_offset(@set_dsd_length(y_rows_east_buf0_dsd, tx_east_buf0_len[0]), tx_east_buf_off[0], u16);
+-                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .activate = tx_east_task });
++                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .ut_id = TX_EAST_UT, .activate = tx_east_task });
+                 @load_to_dsr(mem1d_east_dsr, y_rows_east_dsd);
+                 @mov16(tx_east_dsr, mem1d_east_dsr, .{ .async = true, .priority = .{ .high = true }});
+             }
+@@ -1443,12 +1448,12 @@
+             }
+             if (tx_east_buf_off[1] == 0) {
+                 const y_rows_east_dsd = @set_dsd_length(y_rows_east_buf1_dsd, tx_east_buf1_len[0]);
+-                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .activate = tx_east_task });
++                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .ut_id = TX_EAST_UT, .activate = tx_east_task });
+                 @load_to_dsr(mem1d_east_dsr, y_rows_east_dsd);
+                 @mov16(tx_east_dsr, mem1d_east_dsr, .{ .async = true, .priority = .{ .high = true }});
+             } else {
+                 const y_rows_east_dsd = @increment_dsd_offset(@set_dsd_length(y_rows_east_buf1_dsd, tx_east_buf1_len[0]), tx_east_buf_off[1], u16);
+-                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .activate = tx_east_task });
++                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .ut_id = TX_EAST_UT, .activate = tx_east_task });
+                 @load_to_dsr(mem1d_east_dsr, y_rows_east_dsd);
+                 @mov16(tx_east_dsr, mem1d_east_dsr, .{ .async = true, .priority = .{ .high = true }});
+             }
+@@ -1463,12 +1468,12 @@
+             }
+             if (tx_east_buf_off[0] == 0) {
+                 const y_vals_east_dsd = @set_dsd_length(y_vals_east_buf0_dsd, tx_east_buf0_len[0]);
+-                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .activate = tx_east_task });
++                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .ut_id = TX_EAST_UT, .activate = tx_east_task });
+                 @load_to_dsr(mem1d_east_dsr, y_vals_east_dsd);
+                 @mov32(tx_east_dsr, mem1d_east_dsr, .{ .async = true, .priority = .{ .high = true }});
+             } else {
+                 const y_vals_east_dsd = @increment_dsd_offset(@set_dsd_length(y_vals_east_buf0_dsd, tx_east_buf0_len[0]), tx_east_buf_off[0], f32);
+-                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .activate = tx_east_task });
++                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .ut_id = TX_EAST_UT, .activate = tx_east_task });
+                 @load_to_dsr(mem1d_east_dsr, y_vals_east_dsd);
+                 @mov32(tx_east_dsr, mem1d_east_dsr, .{ .async = true, .priority = .{ .high = true }});
+             }
+@@ -1479,12 +1484,12 @@
+             }
+             if (tx_east_buf_off[1] == 0) {
+                 const y_vals_east_dsd = @set_dsd_length(y_vals_east_buf1_dsd, tx_east_buf1_len[0]);
+-                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .activate = tx_east_task });
++                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .ut_id = TX_EAST_UT, .activate = tx_east_task });
+                 @load_to_dsr(mem1d_east_dsr, y_vals_east_dsd);
+                 @mov32(tx_east_dsr, mem1d_east_dsr, .{ .async = true, .priority = .{ .high = true }});
+             } else {
+                 const y_vals_east_dsd = @increment_dsd_offset(@set_dsd_length(y_vals_east_buf1_dsd, tx_east_buf1_len[0]), tx_east_buf_off[1], f32);
+-                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .activate = tx_east_task });
++                @load_to_dsr(tx_east_dsr, tx_east_dsd, .{ .async = true, .ut_id = TX_EAST_UT, .activate = tx_east_task });
+                 @load_to_dsr(mem1d_east_dsr, y_vals_east_dsd);
+                 @mov32(tx_east_dsr, mem1d_east_dsr, .{ .async = true, .priority = .{ .high = true }});
+             }
+@@ -1868,6 +1873,14 @@
+     @initialize_queue(@get_input_queue(RX_SOUTH_Q), .{.color = north_train});
+     @initialize_queue(@get_input_queue(RX_WEST_Q), .{.color = rx_east_train});
+     @initialize_queue(@get_input_queue(RX_EAST_Q), .{.color = rx_west_train});
++}
++
++// WSE-3 port: on WSE-3 an output queue must be bound to its color explicitly.
++comptime {
++    @initialize_queue(@get_output_queue(TX_NORTH_Q), .{.color = north_train});
++    @initialize_queue(@get_output_queue(TX_SOUTH_Q), .{.color = south_train});
++    @initialize_queue(@get_output_queue(TX_WEST_Q), .{.color = tx_west_train});
++    @initialize_queue(@get_output_queue(TX_EAST_Q), .{.color = tx_east_train});
+ }
+ 
+ comptime {
+diff -ru a/kernel.csl b/kernel.csl
+--- a/kernel.csl	2026-10-15 22:06:08
++++ b/kernel.csl	2026-10-15 22:06:08
+@@ -81,17 +81,26 @@
+      .local_nnz_cols = &local_nnz_cols,
+      .local_nnz_rows = &local_nnz_rows,
+ 
+-     .input_queues=[4]u16{4, 1, 6, 7},
+-     .output_queues=[2]u16{2,3},
++     // WSE-3 port: memcpy owns input queues 0 and 1 on WSE-3, so RX_SOUTH moves 1 -> 2; a WSE-3
++     // output queue is bound to one color, so each tx train gets its own output queue
++     // (TX_NORTH, TX_SOUTH, TX_WEST, TX_EAST; on WSE-2 TX_WEST/TX_EAST shared 2/3 with TX_NORTH/TX_SOUTH).
++     .input_queues=[4]u16{4, 2, 6, 7},
++     .output_queues=[4]u16{2, 3, 4, 6},
++     // WSE-3 port: explicit microthread IDs {rx_south, tx_west, tx_east}, reproducing the WSE-2
++     // microthread sharing (tx_west/tx_north and tx_east/tx_south share a microthread across the
++     // exclusive compute and reduce phases); rx_south takes rx_west's (6), also reduce-phase only.
++     .ut_ids = [3]u16{6, 2, 3},
+      .dest_dsr_ids = [6]u16{1, 4, 5, 6, 2, 3},
+      .src1_dsr_ids = [6]u16{4, 1, 6, 7, 2, 3},
+      }));
+ 
+ // allreduce uses input queue/output queue 5
+ // dest_dsr and src0_dsr must be a valid pair, for example (7,1) is invalid
+-const reduce_mod = @import_module( "allreduce2R1E/pe.csl", @concat_structs(reduceParams, .{
++// WSE-3 port: Cerebras' WSE-3 allreduce (benchmarks/benchmark-libs/allreduce, v1.4.0) replaces
++// allreduce2R1E, which writes WSE-2 fabric config registers directly. Same algorithm and API
++// (plus an op argument); same queue and DSR IDs.
++const reduce_mod = @import_module( "allreduce/pe.csl", @concat_structs(reduceParams, .{
+      .f_callback = sys_mod.unblock_cmd_stream,
+-     .MAX_ZDIM = 1,
+      .queues = [1]u16{5},
+      .dest_dsr_ids = [1]u16{7},
+      .src0_dsr_ids = [1]u16{7},
+@@ -170,7 +179,7 @@
+ }
+ 
+ fn f_sync( n: i16 ) void {
+-   reduce_mod.allreduce(n, &dot);
++   reduce_mod.allreduce(n, &dot, reduce_mod.TYPE_BINARY_OP.ADD);
+ }
+ 
+ fn f_reference_timestamps() void {
+diff -ru a/layout.csl b/layout.csl
+--- a/layout.csl	2026-10-15 22:06:08
++++ b/layout.csl	2026-10-15 22:06:08
+@@ -35,9 +35,11 @@
+ 
+ // routable colors for allreduce
+ param allreduce_c0 = @get_color(7);
+-param allreduce_c1 = @get_color(8);
+-// entrypoint for allreduce
++// entrypoints for allreduce (WSE-3 port: the WSE-3 allreduce library needs 4 local tasks)
+ param allreduce_EN1: local_task_id = @get_local_task_id(9);
++param allreduce_EN2: local_task_id = @get_local_task_id(8);
++param allreduce_EN3: local_task_id = @get_local_task_id(22);
++param allreduce_EN4: local_task_id = @get_local_task_id(23);
+ 
+ // entrypoints for spmv
+ param EN1: local_task_id = @get_local_task_id(10);
+@@ -83,9 +85,9 @@
+     .height = prows
+     });
+ 
+-const reduce = @import_module( "allreduce2R1E/layout.csl", .{
+-    .colors = [2]color{allreduce_c0, allreduce_c1},
+-    .entrypoints = [1]local_task_id{allreduce_EN1},
++const reduce = @import_module( "allreduce/layout.csl", .{
++    .colors = [1]color{allreduce_c0},
++    .entrypoints = [4]local_task_id{allreduce_EN1, allreduce_EN2, allreduce_EN3, allreduce_EN4},
+     .width = pcols,
+     .height = prows
+     });

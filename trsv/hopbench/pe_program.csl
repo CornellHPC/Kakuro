@@ -1,0 +1,420 @@
+// pe_program.csl — per-hop latency microbenchmark (see layout.csl).
+//
+// cfg = [mode, k, n, 0]  (host-written, i32)
+//   mode 0: chain round trip PE0 -> PEk -> PE0, every PE does fabin -> fadds -> fabout;
+//           middle PEs run the eastbound and westbound ops CONCURRENTLY (two microthreads).
+//           Kept for continuity with the earlier simulator numbers.
+//   mode 1: router round trip PE0 -> PE(W-1) -> PE0 through pass-through routes
+//   mode 4: chain, ONE fabric op per PE at a time = the exact SpMV / trsv chain step
+//           (cerebras/pe_program.csl recv_west_and_accumulate:
+//           @fadds(fabout, mem, fabin, .{.async, .activate})). The westbound op is
+//           issued after the eastbound op completes.
+//   mode 2: relay, one op at a time: fabin -> @fmovs -> fabout (ramp down, CE, ramp up;
+//           no arithmetic, no memory)
+//   mode 3: store-and-forward, one op at a time: land the payload in a local array
+//           (fabin -> mem), then re-send it (mem -> fabout)
+//   n: wavelets per op (1 = a single number). Modes 2 and 4 need n <= ~12 (see below);
+//   the host limits them to n <= 8.
+//
+// Breakdown (per hop, from the k-slopes): mode1 = link+router; mode2 - mode1 = ramp down
+// + CE forward + ramp up; mode4 - mode2 = the fadds; mode3 - mode2 = memory landing +
+// task + re-issue; mode0 - mode4 = cost of a second concurrent fabric op on the PE.
+// Ramp down and ramp up cannot be separated: that needs aligned clocks on two PEs, and
+// enable_tsc() resets each PE's counter at its own launch time.
+//
+// One-op-at-a-time near the turnaround: PE k-1 issues its westbound op after its
+// eastbound op completes, ~2 hops before the echo returns; if the re-issue is slower,
+// the echo waits in its input queue. That delay depends only on the distance to the
+// turnaround, so it is a constant in T(k) and drops out of the slope.
+//
+// Code structure: every PE gets a small program (phases of 1-2 ops, from mode / k /
+// px) and ONE task issues every op. Each op kind has exactly one async code site
+// whose DSD operands are vars chosen at runtime, because every async op site holds
+// its own SRC1 DSR for the op's lifetime and WSE-3 has 16 (memcpy uses one); a
+// version with one site per (mode, role, direction) needed 22 and failed to link.
+// The hop itself is unchanged: @fadds(fabout, mem, fabin, .{.async, .activate}).
+// Issuing through a task only adds constant cost (start-up and re-issue), which
+// lands in the intercept of T(k), not the per-hop slope.
+//
+// A PE that both forwards the outbound stream and relays the echo issues the
+// two ops CONCURRENTLY (separate queues -> separate microthreads). Issuing them
+// one after the other deadlocks for n > ~12: the turnaround PE can only buffer
+// 4 (input queue) + 8 (output queue) echo wavelets before it stalls, stalled it
+// stops consuming the outbound stream, so the forward op never completes and
+// the return op is never issued.
+//
+// time_buf (per PE, 5 stamps x 3 u16 words, stored as u32):
+//   [0] t_start  (run_bench, before the program is built)
+//   [1] t_mid    (PE0: outbound push complete)
+//   [2] t_done   (all ops complete)
+//   [3] t_push   (PE0: immediately before the push op is issued)
+//   [4] t_echo   (PE0: receive op complete = echo fully landed)
+// Round trip = t_echo - t_push on PE0's clock: from issuing the push to the last
+// echo wavelet landing, excluding PE0's program setup and task bookkeeping.
+
+param memcpy_params;
+param W: i16;
+param NMAX: u16;
+param cf_tx: color;
+param cf_rx: color;
+param cb_tx: color;
+param cb_rx: color;
+param tf: color;
+param tb: color;
+
+const sys_mod    = @import_module("<memcpy/memcpy>", memcpy_params);
+const layout_mod = @import_module("<layout>");
+const timestamp  = @import_module("<time>");
+
+const cf_oq: output_queue = @get_output_queue(2);
+const cf_iq: input_queue  = @get_input_queue(2);
+const cb_oq: output_queue = @get_output_queue(3);
+const cb_iq: input_queue  = @get_input_queue(3);
+const tf_oq: output_queue = @get_output_queue(4);
+const tf_iq: input_queue  = @get_input_queue(4);
+const tb_oq: output_queue = @get_output_queue(5);
+const tb_iq: input_queue  = @get_input_queue(5);
+
+// one completion task per op site, plus the issuer
+const done1_id: local_task_id = @get_local_task_id(9);    // site 1: fmovs fabout <- mem
+const done2_id: local_task_id = @get_local_task_id(10);   // site 2: fmovs mem <- fabin
+const done3_id: local_task_id = @get_local_task_id(11);   // site 3: fmovs fabout <- fabin
+const done4_id: local_task_id = @get_local_task_id(12);   // site 4: fadds fabout <- mem + fabin
+const done5_id: local_task_id = @get_local_task_id(13);   // site 5: same, 2nd concurrent op (mode 0)
+const issue_id: local_task_id = @get_local_task_id(14);
+
+var cfg:   [4]i32;
+var local: [NMAX]f32;
+var buf:   [NMAX]f32;     // PE0: outbound payload
+var out:   [NMAX]f32;     // PE0: received echo
+var sf_e:  [NMAX]f32;     // mode 3: landing buffer, eastbound
+var sf_w:  [NMAX]f32;     // mode 3: landing buffer, westbound
+var time_buf = @zeros([15]u32);
+var tsc_tmp  = @zeros([timestamp.tsc_size_words]u16);
+
+var cfg_ptr:      [*]i32 = &cfg;
+var local_ptr:    [*]f32 = &local;
+var buf_ptr:      [*]f32 = &buf;
+var out_ptr:      [*]f32 = &out;
+var time_buf_ptr: [*]u32 = &time_buf;
+// debug record (read back by run_hop.py): [0] nphases [1] phase at finish
+// [2..5] phase_len [6..9] kind_a [10..13] kind_b [14..17] dst_a [18..21] dst_b
+// [22..26] ops issued per site 1..5 [27..31] completions per site 1..5
+// [32] ops with an invalid kind (skipped, counted as done so the run still ends)
+var dbg = @zeros([33]u32);
+var dbg_ptr: [*]u32 = &dbg;
+
+const local_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{NMAX} -> local[i] });
+const buf_dsd   = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{NMAX} -> buf[i] });
+const out_dsd   = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{NMAX} -> out[i] });
+const sf_e_dsd  = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{NMAX} -> sf_e[i] });
+const sf_w_dsd  = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{NMAX} -> sf_w[i] });
+
+const cf_out = @get_dsd(fabout_dsd, .{ .fabric_color = cf_tx, .extent = NMAX, .output_queue = cf_oq });
+const cf_in  = @get_dsd(fabin_dsd, .{ .fabric_color = cf_rx, .extent = NMAX, .input_queue = cf_iq });
+const cb_out = @get_dsd(fabout_dsd, .{ .fabric_color = cb_tx, .extent = NMAX, .output_queue = cb_oq });
+const cb_in  = @get_dsd(fabin_dsd, .{ .fabric_color = cb_rx, .extent = NMAX, .input_queue = cb_iq });
+const tf_out = @get_dsd(fabout_dsd, .{ .fabric_color = tf, .extent = NMAX, .output_queue = tf_oq });
+const tf_in  = @get_dsd(fabin_dsd, .{ .fabric_color = tf, .extent = NMAX, .input_queue = tf_iq });
+const tb_out = @get_dsd(fabout_dsd, .{ .fabric_color = tb, .extent = NMAX, .output_queue = tb_oq });
+const tb_in  = @get_dsd(fabin_dsd, .{ .fabric_color = tb, .extent = NMAX, .input_queue = tb_iq });
+
+// op kinds = code sites
+const OP_FO_MEM: u16 = 1;   // @fmovs(fabout, mem)
+const OP_MEM_FI: u16 = 2;   // @fmovs(mem, fabin)
+const OP_FO_FI:  u16 = 3;   // @fmovs(fabout, fabin)
+const OP_ADD:    u16 = 4;   // @fadds(fabout, local, fabin)
+const OP_ADD2:   u16 = 5;   // @fadds(fabout, local, fabin), second concurrent op
+// operand selectors
+const CF: u16 = 0;          // fabric: chain eastbound
+const CB: u16 = 1;          // fabric: chain westbound
+const TF: u16 = 2;          // fabric: pass-through eastbound
+const TB: u16 = 3;          // fabric: pass-through westbound
+const M_BUF: u16 = 0;       // memory: buf / out / sf_e / sf_w
+const M_OUT: u16 = 1;
+const M_SFE: u16 = 2;
+const M_SFW: u16 = 3;
+
+// per-PE program: up to 4 phases of up to 2 concurrent ops; op A / op B of phase p.
+// (A single [8] table indexed 2*p + i stored phase-1 ops at the wrong index under
+// cslc 1.4.0 -- seen in the dbg record -- so no index arithmetic here.)
+var kind_a = @zeros([4]u16);
+var dst_a  = @zeros([4]u16);
+var src_a  = @zeros([4]u16);
+var kind_b = @zeros([4]u16);
+var dst_b  = @zeros([4]u16);
+var src_b  = @zeros([4]u16);
+var phase_len = @zeros([4]u16);
+var nphases: u16 = 0;
+var phase: u16 = 0;
+var pending: u16 = 0;
+var pushed: bool = false;
+var push_issued: bool = false;
+
+// runtime operands of the five sites
+var s1_dst: fabout_dsd = cf_out;
+var s1_src: mem1d_dsd  = buf_dsd;
+var s2_dst: mem1d_dsd  = out_dsd;
+var s2_src: fabin_dsd  = cb_in;
+var s3_dst: fabout_dsd = cf_out;
+var s3_src: fabin_dsd  = cf_in;
+var s4_dst: fabout_dsd = cf_out;
+var s4_src: fabin_dsd  = cf_in;
+var s5_dst: fabout_dsd = cb_out;
+var s5_src: fabin_dsd  = cb_in;
+var ld:     mem1d_dsd  = local_dsd;
+
+var px: u16 = 0;
+var mode: i32 = 0;
+var k: u16 = 0;
+var n: u16 = 1;
+
+fn stamp(slot: u16) void {
+  timestamp.get_timestamp(&tsc_tmp);
+  time_buf[3 * slot + 0] = @as(u32, tsc_tmp[0]);
+  time_buf[3 * slot + 1] = @as(u32, tsc_tmp[1]);
+  time_buf[3 * slot + 2] = @as(u32, tsc_tmp[2]);
+}
+
+// append an op to phase p (first call: op A, second call: op B)
+fn put(p: u16, kind: u16, dst: u16, src: u16) void {
+  if (phase_len[p] == 0) {
+    kind_a[p] = kind;
+    dst_a[p] = dst;
+    src_a[p] = src;
+  } else {
+    kind_b[p] = kind;
+    dst_b[p] = dst;
+    src_b[p] = src;
+  }
+  phase_len[p] += 1;
+  if (p >= nphases) {
+    nphases = p + 1;
+  }
+}
+
+fn build_program() void {
+  var p: u16 = 0;
+  while (p < 4) : (p += 1) {
+    phase_len[p] = 0;
+    kind_a[p] = 0;
+    kind_b[p] = 0;
+  }
+  nphases = 0;
+  const middle = px > 0 and px < k;
+  if (mode == 0) {
+    // chain, outbound and echo concurrently
+    if (px == 0) {
+      put(0, OP_MEM_FI, M_OUT, CB);    // receive armed first, then the push
+      put(0, OP_FO_MEM, CF, M_BUF);
+    } else if (middle) {
+      put(0, OP_ADD, CF, CF);
+      put(0, OP_ADD2, CB, CB);
+    } else if (px == k) {
+      put(0, OP_ADD, CB, CF);
+    }
+  } else if (mode == 1) {
+    // pass-through routes to PE W-1 and back
+    if (px == 0) {
+      put(0, OP_MEM_FI, M_OUT, TB);
+      put(0, OP_FO_MEM, TF, M_BUF);
+    } else if (px == @as(u16, W - 1)) {
+      put(0, OP_ADD, TB, TF);
+    }
+  } else {
+    // modes 2-4: one op at a time on every chain PE. PE0 is the test harness, not
+    // a measured hop: it arms the receive and then pushes, so a short round trip
+    // is never hidden behind PE0's own issue work.
+    if (px == 0) {
+      put(0, OP_MEM_FI, M_OUT, CB);
+      put(0, OP_FO_MEM, CF, M_BUF);
+    } else if (mode == 2) {
+      if (middle) {
+        put(0, OP_FO_FI, CF, CF);
+        put(1, OP_FO_FI, CB, CB);
+      } else if (px == k) {
+        put(0, OP_FO_FI, CB, CF);
+      }
+    } else if (mode == 3) {
+      if (middle) {
+        put(0, OP_MEM_FI, M_SFE, CF);
+        put(1, OP_FO_MEM, CF, M_SFE);
+        put(2, OP_MEM_FI, M_SFW, CB);
+        put(3, OP_FO_MEM, CB, M_SFW);
+      } else if (px == k) {
+        put(0, OP_MEM_FI, M_SFE, CF);
+        put(1, OP_FO_MEM, CB, M_SFE);
+      }
+    } else {
+      if (middle) {
+        put(0, OP_ADD, CF, CF);
+        put(1, OP_ADD, CB, CB);
+      } else if (px == k) {
+        put(0, OP_ADD, CB, CF);
+      }
+    }
+  }
+}
+
+fn run_bench() void {
+  timestamp.enable_tsc();
+  px = layout_mod.get_x_coord();
+  mode = cfg[0];
+  k = @as(u16, cfg[1]);
+  n = @as(u16, cfg[2]);
+  ld = @set_dsd_length(local_dsd, n);
+  phase = 0;
+  pushed = false;
+  push_issued = false;
+  var j: u16 = 0;
+  while (j < 33) : (j += 1) {
+    dbg[j] = 0;
+  }
+  build_program();
+  dbg[0] = @as(u32, nphases);
+  j = 0;
+  while (j < 4) : (j += 1) {
+    dbg[2 + j] = @as(u32, phase_len[j]);
+  }
+  j = 0;
+  while (j < 4) : (j += 1) {
+    dbg[6 + j] = @as(u32, kind_a[j]);
+    dbg[10 + j] = @as(u32, kind_b[j]);
+    dbg[14 + j] = @as(u32, dst_a[j]);
+    dbg[18 + j] = @as(u32, dst_b[j]);
+  }
+  stamp(0);
+  if (nphases == 0) {
+    finish();
+  } else {
+    @activate(issue_id);
+  }
+}
+
+// issue every op of the current phase; each kind has one code site
+task issue() void {
+  const cnt: u16 = phase_len[phase];
+  pending = cnt;
+  var i: u16 = 0;
+  while (i < cnt) : (i += 1) {
+    var kind: u16 = kind_a[phase];
+    var dst_sel: u16 = dst_a[phase];
+    var src_sel: u16 = src_a[phase];
+    if (i == 1) {
+      kind = kind_b[phase];
+      dst_sel = dst_b[phase];
+      src_sel = src_b[phase];
+    }
+    if (kind >= 1 and kind <= 5) {
+      dbg[21 + kind] += 1;
+    }
+    if (kind == OP_FO_MEM) {
+      if (dst_sel == CF) { s1_dst = @set_dsd_length(cf_out, n); }
+      else if (dst_sel == CB) { s1_dst = @set_dsd_length(cb_out, n); }
+      else { s1_dst = @set_dsd_length(tf_out, n); }
+      if (src_sel == M_BUF) { s1_src = @set_dsd_length(buf_dsd, n); }
+      else if (src_sel == M_SFE) { s1_src = @set_dsd_length(sf_e_dsd, n); }
+      else { s1_src = @set_dsd_length(sf_w_dsd, n); }
+      if (px == 0 and !push_issued) {
+        push_issued = true;
+        stamp(3);                      // PE0: clock starts right before the push is issued
+      }
+      @fmovs(s1_dst, s1_src, .{ .async = true, .activate = done1_id });
+    } else if (kind == OP_MEM_FI) {
+      if (dst_sel == M_OUT) { s2_dst = @set_dsd_length(out_dsd, n); }
+      else if (dst_sel == M_SFE) { s2_dst = @set_dsd_length(sf_e_dsd, n); }
+      else { s2_dst = @set_dsd_length(sf_w_dsd, n); }
+      if (src_sel == CF) { s2_src = @set_dsd_length(cf_in, n); }
+      else if (src_sel == CB) { s2_src = @set_dsd_length(cb_in, n); }
+      else { s2_src = @set_dsd_length(tb_in, n); }
+      @fmovs(s2_dst, s2_src, .{ .async = true, .activate = done2_id });
+    } else if (kind == OP_FO_FI) {
+      if (dst_sel == CF) { s3_dst = @set_dsd_length(cf_out, n); }
+      else { s3_dst = @set_dsd_length(cb_out, n); }
+      if (src_sel == CF) { s3_src = @set_dsd_length(cf_in, n); }
+      else { s3_src = @set_dsd_length(cb_in, n); }
+      @fmovs(s3_dst, s3_src, .{ .async = true, .activate = done3_id });
+    } else if (kind == OP_ADD) {
+      if (dst_sel == CF) { s4_dst = @set_dsd_length(cf_out, n); }
+      else if (dst_sel == CB) { s4_dst = @set_dsd_length(cb_out, n); }
+      else { s4_dst = @set_dsd_length(tb_out, n); }
+      if (src_sel == CF) { s4_src = @set_dsd_length(cf_in, n); }
+      else if (src_sel == CB) { s4_src = @set_dsd_length(cb_in, n); }
+      else { s4_src = @set_dsd_length(tf_in, n); }
+      @fadds(s4_dst, ld, s4_src, .{ .async = true, .activate = done4_id });
+    } else if (kind == OP_ADD2) {
+      s5_dst = @set_dsd_length(cb_out, n);
+      s5_src = @set_dsd_length(cb_in, n);
+      @fadds(s5_dst, ld, s5_src, .{ .async = true, .activate = done5_id });
+    } else {
+      dbg[32] += 1;
+      op_done();
+    }
+  }
+}
+
+fn op_done() void {
+  pending -= 1;
+  if (pending == 0) {
+    phase += 1;
+    if (phase < nphases) {
+      @activate(issue_id);
+    } else {
+      finish();
+    }
+  }
+}
+
+// site 1 on PE0 is the outbound push: its completion is t_mid (the t_push column)
+task done1() void {
+  dbg[27] += 1;
+  if (!pushed) {
+    pushed = true;
+    stamp(1);
+  }
+  op_done();
+}
+task done2() void {
+  if (px == 0) {
+    stamp(4);                          // PE0: the echo has fully landed in `out`
+  }
+  dbg[28] += 1;
+  op_done();
+}
+task done3() void { dbg[29] += 1; op_done(); }
+task done4() void { dbg[30] += 1; op_done(); }
+task done5() void { dbg[31] += 1; op_done(); }
+
+fn finish() void {
+  dbg[1] = @as(u32, phase);
+  stamp(2);
+  sys_mod.unblock_cmd_stream();
+}
+
+comptime {
+  @bind_local_task(done1, done1_id);
+  @bind_local_task(done2, done2_id);
+  @bind_local_task(done3, done3_id);
+  @bind_local_task(done4, done4_id);
+  @bind_local_task(done5, done5_id);
+  @bind_local_task(issue, issue_id);
+
+  if (@is_arch("wse3")) {
+    @initialize_queue(cf_oq, .{ .color = cf_tx });
+    @initialize_queue(cb_oq, .{ .color = cb_tx });
+    @initialize_queue(tf_oq, .{ .color = tf });
+    @initialize_queue(tb_oq, .{ .color = tb });
+  }
+  @initialize_queue(cf_iq, .{ .color = cf_rx });
+  @initialize_queue(cb_iq, .{ .color = cb_rx });
+  @initialize_queue(tf_iq, .{ .color = tf });
+  @initialize_queue(tb_iq, .{ .color = tb });
+
+  @export_symbol(cfg_ptr,      "cfg");
+  @export_symbol(local_ptr,    "local");
+  @export_symbol(buf_ptr,      "buf");
+  @export_symbol(out_ptr,      "out");
+  @export_symbol(time_buf_ptr, "time_buf");
+  @export_symbol(dbg_ptr,      "dbg");
+  @export_symbol(run_bench);
+}

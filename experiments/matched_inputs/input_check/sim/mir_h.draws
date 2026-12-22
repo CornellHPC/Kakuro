@@ -1,0 +1,18 @@
+GEN	0	0	trsv_gen.py:79
+DRAW	0	integers	(39,)	int64	6287e17fe5efcb191aec8a2578e685d0a1040a0ab53bd1f02c7f49cc6c8fced7	trsv_gen.py:102
+DRAW	0	random	(1450,)	float64	43b18716e982acd8cb8e530e183c8b3ca01f0045cda075466ec6092f1455ef85	trsv_gen.py:133
+DRAW	0	random	(58000,)	float64	b6005ad323e79e549cffeff5036f34c43b166d9cfaf18b4db21b1909921c20f7	trsv_gen.py:137
+DRAW	0	random	(5741,)	float64	5710214ae206f0daf9a58a027d14c1c881a5ff7eeeec57fd01c7ed0d46a7f374	trsv_gen.py:150
+GEN	1	3	dld_matrix.py:203
+DRAW	1	random	(1491,)	float64	c441bb3205ad51e9a716239d0335c0acbf9d324447ba54886b617290e6885277	dld_matrix.py:204
+DRAW	1	integers	(1491,)	int64	a16b15ad3b46f40494a6a98db12bae23cb9e172f4f3efb089a38069a9ab28983	dld_matrix.py:204
+GEN	2	5	run_mirror.py:100
+DRAW	2	random	(40,)	float64	2c58ead643ab7d2f73fd4b674b27fdccb91ca69adbc3593ff24cf2d4ae2d342a	run_mirror.py:102
+PACK	plan.build_buffers	40	70d71e08278ff3a448f7d7b5c8fd06b7a58da2c2f067b50a563e04963c5eb125	run_mirror.py:103
+PACK	plan.pack_x	40	70d71e08278ff3a448f7d7b5c8fd06b7a58da2c2f067b50a563e04963c5eb125	dld_plan.py:1317
+DRAW	2	standard_normal	(40,)	float64	27ab0eb8ef5c0c66508a282896778f10a58ea57a29edc635ddce59a0e234301a	run_mirror.py:170
+PACK	io.pack_x	40	5517004117f3d948be74be0b87dece0c64b98c4e8789c3b372285a6a26217013	run_mirror.py:172
+PACK	plan.pack_x	40	5517004117f3d948be74be0b87dece0c64b98c4e8789c3b372285a6a26217013	run_mirror.py:159
+PACK	io.pack_x	40	5517004117f3d948be74be0b87dece0c64b98c4e8789c3b372285a6a26217013	run_mirror.py:301
+PACK	io.pack_x	40	01fb66e1e9ca3e7859db97ccde3c8473ce60ebd9e2b99975571e6816a19ed080	run_mirror.py:301
+END

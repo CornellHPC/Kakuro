@@ -1,0 +1,89 @@
+// dl_cell.csl — one PE between a host input stream and a host output stream of the SdkLayout direct link
+// (SdkRuntime.send / receive, no memcpy). dl_run.py places N of these and times the streams.
+//
+// Protocol on the input stream: two header words (mode << 30 | n, then one ignored: SdkRuntime.receive wants an even
+// number of wavelets, and so every transfer here is even), then
+//   mode 0  echo:   n words follow; each is sent back on the output stream
+//   mode 1  sink:   n words follow; they are dropped into buf, then TWO words (buf[0..1]) are sent back (landed)
+//   mode 2  source: nothing follows; n words are sent from buf (BUF words, repeated)
+// Transfers run in pieces of up to BUF words (one task activation per piece).
+
+param rx: u16;
+param tx: u16;
+param BUF: u16;
+
+const in_q = @get_input_queue(0);
+const out_q = @get_output_queue(0);
+
+const in_dsd = @get_dsd(fabin_dsd, .{ .extent = 1, .fabric_color = @get_color(rx), .input_queue = in_q });
+const out_dsd = @get_dsd(fabout_dsd, .{ .extent = 1, .fabric_color = @get_color(tx), .output_queue = out_q });
+
+var hdr = [2]u32{ 0, 0 };
+var buf = @zeros([BUF]u32);
+const hdr_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{2} -> hdr[i] });
+const buf_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{BUF} -> buf[i] });
+
+const main_id: local_task_id = @get_local_task_id(8);
+const hdr_id: local_task_id = @get_local_task_id(9);
+const piece_id: local_task_id = @get_local_task_id(10);
+
+var mode: u32 = 0;
+var left: u32 = 0;
+var piece: u16 = 0;
+
+fn wait_hdr() void {
+  @mov32(hdr_dsd, @set_dsd_length(in_dsd, 2), .{ .async = true, .activate = hdr_id });
+}
+
+fn step() void {
+  piece = BUF;
+  if (left < @as(u32, BUF)) {
+    piece = @as(u16, left);
+  }
+  if (mode == 0) {
+    @mov32(@set_dsd_length(out_dsd, piece), @set_dsd_length(in_dsd, piece), .{ .async = true, .activate = piece_id });
+  } else if (mode == 1) {
+    @mov32(@set_dsd_length(buf_dsd, piece), @set_dsd_length(in_dsd, piece), .{ .async = true, .activate = piece_id });
+  } else {
+    @mov32(@set_dsd_length(out_dsd, piece), @set_dsd_length(buf_dsd, piece), .{ .async = true, .activate = piece_id });
+  }
+}
+
+task main() void {
+  wait_hdr();
+}
+
+task got_hdr() void {
+  mode = hdr[0] >> 30;
+  left = hdr[0] & 0x3fffffff;
+  if (left == 0) {
+    wait_hdr();
+  } else {
+    step();
+  }
+}
+
+task piece_done() void {
+  left -= @as(u32, piece);
+  if (left > 0) {
+    step();
+  } else if (mode == 1) {
+    // landed: answer with two words through the source path
+    mode = 2;
+    left = 2;
+    step();
+  } else {
+    wait_hdr();
+  }
+}
+
+comptime {
+  @bind_local_task(main, main_id);
+  @bind_local_task(got_hdr, hdr_id);
+  @bind_local_task(piece_done, piece_id);
+  @activate(main_id);
+  @initialize_queue(in_q, .{ .color = @get_color(rx) });
+  if (@is_arch("wse3")) {
+    @initialize_queue(out_q, .{ .color = @get_color(tx) });
+  }
+}

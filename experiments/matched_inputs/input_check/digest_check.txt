@@ -1,0 +1,97 @@
+440 runs, 4352 rows
+runs with DIFF / MISSING / ERROR: 0
+warnings: 0 (runs 0)
+checks (runs):
+   K              ok                                                           440
+   K_log          ok                                                           440
+   LANCZOS_START  ok                                                           5
+   array          array 100000 x 2 (C order)                                   1
+   array          array 1000000 x 2 (C order)                                  46
+   array          array 200000 x 2 (C order)                                   1
+   array          array 3 x 1002752 (C order)                                  2
+   array          array 3 x 17083232 (C order)                                 2
+   array          array 3 x 2502559 (C order)                                  2
+   array          array 3 x 400000 (C order)                                   2
+   array          array 3 x 6404 (C order)                                     1
+   array          array 400000 x 2 (C order)                                   22
+   array          array 6404 x 2 (C order)                                     5
+   array          array 700000 x 2 (C order)                                   1
+   b              ok                                                           339
+   not            not an input vector)                                         97
+   samples        ok                                                           89
+   seed           ok                                                           339
+   the            the driver maps them through sample_new_ids / mut_node_new)  9
+   weights        weights $WORK/final/cohort/data/pca_c100000/std.npy sha256 f 2
+   weights        weights $WORK/final/cohort/data/pca_c200000/std.npy sha256 c 2
+   weights        weights $WORK/final/cohort/data/pca_c400000/std.npy sha256 b 2
+   weights        weights $WORK/final/cohort/data/pca_c700000/std.npy sha256 a 2
+   weights        weights $WORK/final/g1m/pca_chr1/counts.npy sha256 4c18aa804 1
+   weights        weights $WORK/final/g1m/pca_chr1/std.npy sha256 853248a59685 4
+   weights        weights $WORK/final/g1m/pca_chr10/counts.npy sha256 64ac7a67 1
+   weights        weights $WORK/final/g1m/pca_chr10/std.npy sha256 c2409f2d0de 1
+   weights        weights $WORK/final/g1m/pca_chr11/counts.npy sha256 8c372bb6 1
+   weights        weights $WORK/final/g1m/pca_chr11/std.npy sha256 291a4145d12 1
+   weights        weights $WORK/final/g1m/pca_chr12/counts.npy sha256 48a0c538 1
+   weights        weights $WORK/final/g1m/pca_chr12/std.npy sha256 056878902e3 1
+   weights        weights $WORK/final/g1m/pca_chr13/counts.npy sha256 823e7181 1
+   weights        weights $WORK/final/g1m/pca_chr13/std.npy sha256 733daa18736 1
+   weights        weights $WORK/final/g1m/pca_chr14/counts.npy sha256 63988aae 1
+   weights        weights $WORK/final/g1m/pca_chr14/std.npy sha256 98c11eb4b80 1
+   weights        weights $WORK/final/g1m/pca_chr15/counts.npy sha256 8c37682c 1
+   weights        weights $WORK/final/g1m/pca_chr15/std.npy sha256 3bd7cb4dbd3 1
+   weights        weights $WORK/final/g1m/pca_chr16/counts.npy sha256 0052558e 1
+   weights        weights $WORK/final/g1m/pca_chr16/std.npy sha256 ac5b2a799a0 1
+   weights        weights $WORK/final/g1m/pca_chr17/counts.npy sha256 d8739db3 1
+   weights        weights $WORK/final/g1m/pca_chr17/std.npy sha256 5c6b1f5156b 1
+   weights        weights $WORK/final/g1m/pca_chr18/counts.npy sha256 9c63b110 1
+   weights        weights $WORK/final/g1m/pca_chr18/std.npy sha256 c7fcac3e997 1
+   weights        weights $WORK/final/g1m/pca_chr19/counts.npy sha256 26badc99 1
+   weights        weights $WORK/final/g1m/pca_chr19/std.npy sha256 2d0e8f65e49 1
+   weights        weights $WORK/final/g1m/pca_chr2/counts.npy sha256 1a619f36c 1
+   weights        weights $WORK/final/g1m/pca_chr2/std.npy sha256 bacc74028789 1
+   weights        weights $WORK/final/g1m/pca_chr20/counts.npy sha256 6b0655ca 1
+   weights        weights $WORK/final/g1m/pca_chr20/std.npy sha256 e01ce44cc56 1
+   weights        weights $WORK/final/g1m/pca_chr21/counts.npy sha256 7099c8d8 1
+   weights        weights $WORK/final/g1m/pca_chr21/std.npy sha256 30beddc3849 1
+   weights        weights $WORK/final/g1m/pca_chr22/counts.npy sha256 1a87956e 1
+   weights        weights $WORK/final/g1m/pca_chr22/std.npy sha256 22071b328b9 1
+   weights        weights $WORK/final/g1m/pca_chr3/counts.npy sha256 ff7fb381a 1
+   weights        weights $WORK/final/g1m/pca_chr3/std.npy sha256 7bd70815ed48 1
+   weights        weights $WORK/final/g1m/pca_chr4/counts.npy sha256 56d39d778 1
+   weights        weights $WORK/final/g1m/pca_chr4/std.npy sha256 fa196187b936 1
+   weights        weights $WORK/final/g1m/pca_chr5/counts.npy sha256 298a2f54a 1
+   weights        weights $WORK/final/g1m/pca_chr5/std.npy sha256 1dc1febf8c38 1
+   weights        weights $WORK/final/g1m/pca_chr6/counts.npy sha256 f408b058e 1
+   weights        weights $WORK/final/g1m/pca_chr6/std.npy sha256 c3d1cb5d9bb9 1
+   weights        weights $WORK/final/g1m/pca_chr7/counts.npy sha256 c546acafd 1
+   weights        weights $WORK/final/g1m/pca_chr7/std.npy sha256 a7c95c5c4083 1
+   weights        weights $WORK/final/g1m/pca_chr8/counts.npy sha256 5f423e6d2 1
+   weights        weights $WORK/final/g1m/pca_chr8/std.npy sha256 772aed319293 1
+   weights        weights $WORK/final/g1m/pca_chr9/counts.npy sha256 e9260504a 1
+   weights        weights $WORK/final/g1m/pca_chr9/std.npy sha256 3530581edbcf 1
+   weights        weights $WORK/final/pca/w/c1/counts.npy sha256 d0e5721edf58c 2
+   weights        weights $WORK/final/pca/w/c21/counts.npy sha256 f1e6abad3e7e 2
+   weights        weights $WORK/kgp/data/pca/counts.npy sha256 bc7c7b2e8ab4829 2
+   weights        weights $WORK/kgp/data/pca/std.npy sha256 0da57e63e5d6ecaa ( 3
+   weights        weights $WORK/pca/c1_400k_std.npy sha256 471f7a6adee92553 (t 12
+   weights        weights $WORK/pca/c21_r128c8_std.npy sha256 8ee6d6e75b06e770 21
+runs by driver and kind:
+   run_dld_test.py  DOWN                           110
+   run_dld_test.py  DOWN query                     6
+   run_dld_test.py  UP                             205
+   run_dld_test.py  UP query                       3
+   run_dld_test.py  UP valued                      19
+   run_dld_test.py  fused valued                   8
+   run_mirror.py    mirror operator                13
+   run_pca.py       PCA / Lanczos                  76
+distinct graphs (matrix files) 91, builds 354
+   query q1f_dn     015b84fe34dd86fd -> chr1_400k_query_inputs.json:down
+   query q1f_dnp    015b84fe34dd86fd -> chr1_400k_query_inputs.json:down
+   query q1f_up     5a511859d5fc7b57 -> chr21_400k_query_inputs.json:up
+   query q21_dn     6f01287f8a7367c9 -> chr21_400k_query_inputs.json:down
+   query q21_dnp    6f01287f8a7367c9 -> chr21_400k_query_inputs.json:down
+   query q21_up     5a511859d5fc7b57 -> chr21_400k_query_inputs.json:up
+   query qkg21_dn   f76c89091fbc039b -> kgp_chr21_query_inputs.json:down
+   query qkg21_dnp  f76c89091fbc039b -> kgp_chr21_query_inputs.json:down
+   query qkg21_up   8e52cb88d8e76a9d -> kgp_chr21_query_inputs.json:up
+queries: 9 of 9 equal a recorded vectors_float32_sha256

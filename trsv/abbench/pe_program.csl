@@ -1,0 +1,84 @@
+// pe_program.csl — Experiment 2b PE: the solve kernel's host-written arrays,
+// no computation. `checksum` sums x_local and the index tables so the host can
+// verify every transfer landed; `touch` measures the launch round trip.
+param memcpy_params;
+param NLEVELS: u16;
+param MAX_NNZ: u16;
+param MAX_SLOTS: u16;
+param MAX_CH: u16;
+param MAX_XY: u16;
+
+const sys_mod = @import_module("<memcpy/memcpy>", memcpy_params);
+
+var nz_slot: [MAX_NNZ]i32;
+var nz_pos:  [MAX_NNZ]i32;
+var nz_seg:  [MAX_CH + 1]i32;
+var red_pos: [MAX_SLOTS]i32;
+var red_seg: [MAX_CH + 1]i32;
+var len_row: [MAX_CH]i32;
+var len_col: [MAX_CH]i32;
+var q_row:   [NLEVELS]i32;
+var q_col:   [NLEVELS]i32;
+var x_local: [MAX_XY]f32;
+var y_local: [MAX_XY]f32;
+var chk:     [4]f32;
+
+var nz_slot_ptr: [*]i32 = &nz_slot;
+var nz_pos_ptr:  [*]i32 = &nz_pos;
+var nz_seg_ptr:  [*]i32 = &nz_seg;
+var red_pos_ptr: [*]i32 = &red_pos;
+var red_seg_ptr: [*]i32 = &red_seg;
+var len_row_ptr: [*]i32 = &len_row;
+var len_col_ptr: [*]i32 = &len_col;
+var q_row_ptr:   [*]i32 = &q_row;
+var q_col_ptr:   [*]i32 = &q_col;
+var x_local_ptr: [*]f32 = &x_local;
+var y_local_ptr: [*]f32 = &y_local;
+var chk_ptr:     [*]f32 = &chk;
+
+fn touch() void {
+  sys_mod.unblock_cmd_stream();
+}
+
+// chk[0] = sum x_local, chk[1] = sum nz_slot + nz_pos (as f32), chk[2] = sum red_pos,
+// and y_local <- x_local so the D2H of y can be verified too.
+fn checksum() void {
+  var sx: f32 = 0.0;
+  var i: u16 = 0;
+  while (i < MAX_XY) : (i += 1) {
+    sx += x_local[i];
+    y_local[i] = x_local[i];
+  }
+  var si: f32 = 0.0;
+  i = 0;
+  while (i < MAX_NNZ) : (i += 1) {
+    si += @as(f32, nz_slot[i]) + @as(f32, nz_pos[i]);
+  }
+  var sum_red: f32 = 0.0;
+  i = 0;
+  while (i < MAX_SLOTS) : (i += 1) {
+    sum_red += @as(f32, red_pos[i]);
+  }
+  chk[0] = sx;
+  chk[1] = si;
+  chk[2] = sum_red;
+  chk[3] = @as(f32, MAX_NNZ);
+  sys_mod.unblock_cmd_stream();
+}
+
+comptime {
+  @export_symbol(nz_slot_ptr, "nz_slot");
+  @export_symbol(nz_pos_ptr,  "nz_pos");
+  @export_symbol(nz_seg_ptr,  "nz_seg");
+  @export_symbol(red_pos_ptr, "red_pos");
+  @export_symbol(red_seg_ptr, "red_seg");
+  @export_symbol(len_row_ptr, "len_row");
+  @export_symbol(len_col_ptr, "len_col");
+  @export_symbol(q_row_ptr,   "q_row");
+  @export_symbol(q_col_ptr,   "q_col");
+  @export_symbol(x_local_ptr, "x_local");
+  @export_symbol(y_local_ptr, "y_local");
+  @export_symbol(chk_ptr,     "chk");
+  @export_symbol(touch);
+  @export_symbol(checksum);
+}

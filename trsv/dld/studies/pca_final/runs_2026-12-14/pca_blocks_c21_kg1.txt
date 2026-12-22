@@ -1,0 +1,344 @@
+== pc21_cnt (result) 2026-12-14T16:31:09Z $LOGS/pca_dld_S755_pc21_cnt_20261214_161417.log
+DLD_STAGE_TIMING {"prepare_s": 0.00284245191141963, "session_open_s": 743.7287764819339, "stage_s": 3.3019655901007354}
+DLD_RUN_TIMING {"run_call_s": 258.0566377718933}
+  settings: S=755 G=27 CHUNK=1024 NPC=136 components=30 steps/launch=8 tol=1e-06 iters<=400 channels=16 classes=sched:place:b1.0:l0.5
+  mirror (graph stored once): 400,000 samples, 1 per PE at most; outputs (w_out) in the x region (0, 0, 530, 755) (ROW_MAJOR); weights: counts.npy
+  plan + buffers + float64 operator: 24.0 s
+PCA_LOAD,runtime_s=0.212,load_s=128.825,run_s=6.580,program_s=135.618 (SdkRuntime(), load(), run())
+  tables + 1/N to the wafer: 0.26 s (once)
+PCA_TABLES,tables=18,words=644698275,wire_bytes=2073750950,seconds=0.260,setup_s=159.6 (setup = plan + buffers + float64 operator, the reference, program load)
+RESULT_PCA_STEP,nf=0,project=1.23e-07,Kx=1.91e-07,step=2.60e-07,rayleigh=1.40e-08,PASS
+RESULT_PCA_STEP,nf=2,project=1.54e-07,Kx=2.94e-07,step=4.72e-07,rayleigh=3.81e-08,PASS
+PCA_PARTS,run=0:3000:1e-06,step_launches=642,steps_per_launch=8,start_s=0.1421,step_launch_s=0.0129,hist_read_s=0.8026,hist_read_idle_ms=0.1837,store_s=0.0006,vector_read_s=0.0693,total_s=1.0325 (start = random x H2D + pca_project per component; a launch call returns at once, so hist_read_s = the steps on the wafer + the read of their history, and hist_read_idle = that read with the wafer idle, per launch; store = pca_store call; vector read = the store + the component's D2H)
+PCA_CONV,run=0:3000:1e-06,converged=30,of=30,tol=1e-06,iters_max=3000,steps_min=16,steps_max=648,steps_per_component=16;16;32;16;32;104;56;40;80;40;648;40;224;112;288;152;216;120;160;368;296;568;216;192;232;192;304;96;144;136
+PCA_VERIFY,run=0:3000:1e-06,components=30,eigenvalue_checks=30,residual_checks=30,seconds=11.191862,residual_backend=fp64,fp64_residual_s=11.127477,device_residual_s=0.000000
+PCARES_DONE,run=0:3000:1e-06,npc=30,src=ref
+RESULT_PCA,run=0:3000:1e-06,S=755,K=2933975,samples=400000,npc=30,iters_max=3000,tol=1e-06,steps=5136,pca_s=1.0325,ms_per_step=0.2010,max_lam_rel=8.36e-05,max_resid=1.14e-03,PASS
+PCA_PARTS,run=1:3000:1e-06,step_launches=683,steps_per_launch=8,start_s=0.1322,step_launch_s=0.0126,hist_read_s=0.8550,hist_read_idle_ms=0.1867,store_s=0.0006,vector_read_s=0.0767,total_s=1.0815 (start = random x H2D + pca_project per component; a launch call returns at once, so hist_read_s = the steps on the wafer + the read of their history, and hist_read_idle = that read with the wafer idle, per launch; store = pca_store call; vector read = the store + the component's D2H)
+PCA_CONV,run=1:3000:1e-06,converged=30,of=30,tol=1e-06,iters_max=3000,steps_min=16,steps_max=576,steps_per_component=24;16;40;16;24;472;40;56;224;32;408;40;288;120;576;384;128;144;184;224;240;288;240;240;208;224;176;88;256;64
+PCA_VERIFY,run=1:3000:1e-06,components=30,eigenvalue_checks=30,residual_checks=30,seconds=11.197124,residual_backend=fp64,fp64_residual_s=11.132922,device_residual_s=0.000000
+PCARES_DONE,run=1:3000:1e-06,npc=30,src=ref
+RESULT_PCA,run=1:3000:1e-06,S=755,K=2933975,samples=400000,npc=30,iters_max=3000,tol=1e-06,steps=5464,pca_s=1.0815,ms_per_step=0.1979,max_lam_rel=9.67e-05,max_resid=1.20e-03,PASS
+PCA_PARTS,run=2:3000:1e-06,step_launches=610,steps_per_launch=8,start_s=0.1322,step_launch_s=0.0099,hist_read_s=0.7634,hist_read_idle_ms=0.2096,store_s=0.0005,vector_read_s=0.0676,total_s=0.9777 (start = random x H2D + pca_project per component; a launch call returns at once, so hist_read_s = the steps on the wafer + the read of their history, and hist_read_idle = that read with the wafer idle, per launch; store = pca_store call; vector read = the store + the component's D2H)
+PCA_CONV,run=2:3000:1e-06,converged=30,of=30,tol=1e-06,iters_max=3000,steps_min=16,steps_max=624,steps_per_component=16;16;24;16;32;176;32;56;120;32;40;40;144;128;296;168;168;88;128;168;248;624;176;152;232;280;344;168;616;152
+PCA_VERIFY,run=2:3000:1e-06,components=30,eigenvalue_checks=30,residual_checks=30,seconds=11.217895,residual_backend=fp64,fp64_residual_s=11.154062,device_residual_s=0.000000
+PCARES_DONE,run=2:3000:1e-06,npc=30,src=ref
+RESULT_PCA,run=2:3000:1e-06,S=755,K=2933975,samples=400000,npc=30,iters_max=3000,tol=1e-06,steps=4880,pca_s=0.9777,ms_per_step=0.2003,max_lam_rel=6.55e-03,max_resid=1.11e-03,PASS
+LANCZOS_PARTS,run=lz0:135:1e-06:32,steps=96,launches=3,start_s=0.00465,step_launch_s=0.00007,hist_read_s=0.01553,hist_read_idle_ms=0.3333,tridiag_s=0.00218,tridiag_calls=3,tridiag_final_s=0.00098,ritz_s=0.01320,total_s=0.03662 (start = random x H2D + pca_project + pca_store; a launch call returns at once, so hist_read_s = the steps on the wafer (operator, two all-reduces, projections) + the read of alpha, beta from one PE column, and hist_read_idle = that read with the wafer idle, per launch; tridiag = the host's float64 eigensolve and convergence test after each launch, and the final one; ritz = S to the wafer, lz_ritz launches, vectors D2H and unpack)
+LANCZOS_CONV,run=lz0:135:1e-06:32,steps=96,steps_cap=135,basis_slots=136,headroom_steps=39,components=30,tol=1e-06,est_le_1e-4=30,est_le_1e-5=30,est_le_1e-6=30,est_le_1e-8=24,converged=1
+LANCZOS_RITZ,run=lz0:135:1e-06:32,theta=2.861425358e+08;1.550121959e+08;8.207009848e+07;6.642267283e+07;2.688381683e+07;2.037341988e+07;2.014584797e+07;1.775365864e+07;1.574729237e+07;1.519712871e+07;1.265479093e+07;1.257163191e+07;1.102840937e+07;1.083569244e+07;1.040886859e+07;1.033710413e+07;1.026423462e+07;1.005902221e+07;9.741835313e+06;9.501800535e+06;9.404436117e+06;9.227897670e+06;9.149587538e+06;9.042958774e+06;8.912000201e+06;8.828233247e+06;8.722211440e+06;8.661325442e+06;8.332399724e+06;8.253520811e+06
+LANCZOS_EST,run=lz0:135:1e-06:32,est=0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;3.480e-26;4.947e-26;7.376e-22;2.589e-20;8.723e-19;1.493e-15;3.850e-18;2.472e-17;6.172e-15;1.304e-12;3.803e-12;8.664e-11;1.441e-09;1.176e-09;4.714e-08;9.418e-08;3.666e-08;2.266e-08;6.406e-07;9.431e-07
+PCA_VERIFY,run=lz0:135:1e-06:32,components=30,eigenvalue_checks=30,residual_checks=30,seconds=11.260097,residual_backend=fp64,fp64_residual_s=11.191480,device_residual_s=0.000000
+LANCZOS_WAFER,run=lz0:135:1e-06:32,project=70441,steps=11044284,per_step=115045,ritz=112197,per_ritz_launch=28049,total=11226922,total_ms=13.208 (cycles, max over PEs per launch, summed over the run's 8 launches; untimed replay)
+PCARES_DONE,run=lz0:135:1e-06:32,npc=30,src=ref
+RESULT_LANCZOS,run=lz0:135:1e-06:32,S=755,K=2933975,samples=400000,npc=30,steps=96,launches=3,steps_per_launch=32,tol=1e-06,converged=1,est_max=9.43e-07,lanczos_s=0.0224,ritz_s=0.0142,pca_s=0.0366,ms_per_step=0.2338,max_lam_rel=1.50e-07,max_resid=1.00e-06,PASS
+LANCZOS_PARTS,run=lz1:135:1e-06:32,steps=96,launches=3,start_s=0.00560,step_launch_s=0.00006,hist_read_s=0.01547,hist_read_idle_ms=0.4192,tridiag_s=0.00176,tridiag_calls=3,tridiag_final_s=0.00100,ritz_s=0.01184,total_s=0.03574 (start = random x H2D + pca_project + pca_store; a launch call returns at once, so hist_read_s = the steps on the wafer (operator, two all-reduces, projections) + the read of alpha, beta from one PE column, and hist_read_idle = that read with the wafer idle, per launch; tridiag = the host's float64 eigensolve and convergence test after each launch, and the final one; ritz = S to the wafer, lz_ritz launches, vectors D2H and unpack)
+LANCZOS_CONV,run=lz1:135:1e-06:32,steps=96,steps_cap=135,basis_slots=136,headroom_steps=39,components=30,tol=1e-06,est_le_1e-4=30,est_le_1e-5=30,est_le_1e-6=30,est_le_1e-8=23,converged=1
+LANCZOS_RITZ,run=lz1:135:1e-06:32,theta=2.861425634e+08;1.550122320e+08;8.207010719e+07;6.642267183e+07;2.688381516e+07;2.037341924e+07;2.014584688e+07;1.775365765e+07;1.574729173e+07;1.519712831e+07;1.265479036e+07;1.257163085e+07;1.102840912e+07;1.083569313e+07;1.040886828e+07;1.033710410e+07;1.026423483e+07;1.005902222e+07;9.741835465e+06;9.501801379e+06;9.404436571e+06;9.227898209e+06;9.149587922e+06;9.042959155e+06;8.912000154e+06;8.828233449e+06;8.722211597e+06;8.661325779e+06;8.332399737e+06;8.253521042e+06
+LANCZOS_EST,run=lz1:135:1e-06:32,est=0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;2.659e-25;3.427e-26;5.849e-21;6.847e-20;2.156e-17;2.360e-18;3.622e-18;2.620e-17;3.143e-15;5.611e-13;4.990e-12;8.481e-10;3.137e-08;4.974e-09;2.941e-07;4.068e-08;2.257e-07;1.162e-07;2.272e-07;2.789e-07
+PCA_VERIFY,run=lz1:135:1e-06:32,components=30,eigenvalue_checks=30,residual_checks=30,seconds=11.142470,residual_backend=fp64,fp64_residual_s=11.072817,device_residual_s=0.000000
+LANCZOS_WAFER,run=lz1:135:1e-06:32,project=60349,steps=11042555,per_step=115027,ritz=112080,per_ritz_launch=28020,total=11214984,total_ms=13.194 (cycles, max over PEs per launch, summed over the run's 8 launches; untimed replay)
+PCARES_DONE,run=lz1:135:1e-06:32,npc=30,src=ref
+RESULT_LANCZOS,run=lz1:135:1e-06:32,S=755,K=2933975,samples=400000,npc=30,steps=96,launches=3,steps_per_launch=32,tol=1e-06,converged=1,est_max=2.94e-07,lanczos_s=0.0229,ritz_s=0.0128,pca_s=0.0357,ms_per_step=0.2386,max_lam_rel=8.45e-08,max_resid=6.70e-07,PASS
+LANCZOS_PARTS,run=lz2:135:1e-06:32,steps=96,launches=3,start_s=0.00649,step_launch_s=0.00007,hist_read_s=0.01537,hist_read_idle_ms=0.3348,tridiag_s=0.00158,tridiag_calls=3,tridiag_final_s=0.00098,ritz_s=0.03060,total_s=0.05509 (start = random x H2D + pca_project + pca_store; a launch call returns at once, so hist_read_s = the steps on the wafer (operator, two all-reduces, projections) + the read of alpha, beta from one PE column, and hist_read_idle = that read with the wafer idle, per launch; tridiag = the host's float64 eigensolve and convergence test after each launch, and the final one; ritz = S to the wafer, lz_ritz launches, vectors D2H and unpack)
+LANCZOS_CONV,run=lz2:135:1e-06:32,steps=96,steps_cap=135,basis_slots=136,headroom_steps=39,components=30,tol=1e-06,est_le_1e-4=30,est_le_1e-5=30,est_le_1e-6=30,est_le_1e-8=25,converged=1
+LANCZOS_RITZ,run=lz2:135:1e-06:32,theta=2.861425652e+08;1.550122245e+08;8.207010438e+07;6.642267584e+07;2.688381487e+07;2.037342023e+07;2.014584714e+07;1.775365778e+07;1.574729233e+07;1.519712787e+07;1.265479003e+07;1.257163077e+07;1.102840959e+07;1.083569338e+07;1.040886857e+07;1.033710410e+07;1.026423503e+07;1.005902228e+07;9.741835727e+06;9.501801159e+06;9.404436476e+06;9.227897914e+06;9.149587385e+06;9.042958995e+06;8.912000167e+06;8.828232972e+06;8.722211425e+06;8.661325246e+06;8.332399567e+06;8.253520928e+06
+LANCZOS_EST,run=lz2:135:1e-06:32,est=0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;5.107e-26;7.810e-26;1.246e-21;2.002e-20;5.084e-18;7.184e-18;7.059e-18;2.940e-17;9.307e-15;1.629e-11;2.078e-11;2.253e-09;9.103e-10;6.583e-09;6.459e-09;8.788e-08;7.379e-08;5.510e-07;6.617e-08;1.211e-07
+PCA_VERIFY,run=lz2:135:1e-06:32,components=30,eigenvalue_checks=30,residual_checks=30,seconds=11.323992,residual_backend=fp64,fp64_residual_s=11.256004,device_residual_s=0.000000
+LANCZOS_WAFER,run=lz2:135:1e-06:32,project=79604,steps=11046712,per_step=115070,ritz=112103,per_ritz_launch=28026,total=11238419,total_ms=13.222 (cycles, max over PEs per launch, summed over the run's 8 launches; untimed replay)
+PCARES_DONE,run=lz2:135:1e-06:32,npc=30,src=ref
+RESULT_LANCZOS,run=lz2:135:1e-06:32,S=755,K=2933975,samples=400000,npc=30,steps=96,launches=3,steps_per_launch=32,tol=1e-06,converged=1,est_max=5.51e-07,lanczos_s=0.0235,ritz_s=0.0316,pca_s=0.0551,ms_per_step=0.2450,max_lam_rel=9.08e-08,max_resid=6.18e-07,PASS
+LANCZOS_TIME,per_step_s=0.000159,steps=128,basis=97..105,steps_per_launch=8
+LANCZOS_TIME,per_step_s=0.000159,steps=128,basis=97..129,steps_per_launch=32
+LANCZOS_STEPS,basis=97..105,step,cycles_per_step (max over PEs; 8 steps; each part summed over its two all-reduces / projections):
+ORTH_RUN,mode=1p:135,seed=77,start_sha256=890a9a3ebaf1f3ee2fc9599a9beabe871255a6662cbbd7094dc060ca51ff63dd,steps=135,vectors=136,run_s=0.047,basis_read_s=0.629,basis_words_per_pe=136,max_abs_final=3.098e-02,spectral_final=9.955e-01,centering_max=2.307e-05,beta_min_positive=3.792e+05,alpha_max=1.711e+08,first_step_without_norm=0 (0 = none)
+ORTH_STEPS,mode=1p:135,steps=30,est_le_1e-6=7,est_le_1e-5=8,est_max=3.40e+00,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:135,steps=38,est_le_1e-6=10,est_le_1e-5=11,est_max=2.89e-01,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=7.69e-01
+ORTH_STEPS,mode=1p:135,steps=46,est_le_1e-6=12,est_le_1e-5=12,est_max=1.52e-01,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=4.90e-01
+ORTH_STEPS,mode=1p:135,steps=54,est_le_1e-6=13,est_le_1e-5=14,est_max=8.90e-02,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=2.86e-01
+ORTH_STEPS,mode=1p:135,steps=62,est_le_1e-6=14,est_le_1e-5=14,est_max=1.17e-01,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.51e-01
+ORTH_STEPS,mode=1p:135,steps=70,est_le_1e-6=16,est_le_1e-5=17,est_max=9.11e-02,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=7.35e-02
+ORTH_STEPS,mode=1p:135,steps=78,est_le_1e-6=19,est_le_1e-5=20,est_max=1.32e-02,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=2.79e-02
+ORTH_STEPS,mode=1p:135,steps=86,est_le_1e-6=21,est_le_1e-5=21,est_max=5.13e-04,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.31e-02
+ORTH_STEPS,mode=1p:135,steps=94,est_le_1e-6=30,est_le_1e-5=30,est_max=6.75e-07,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.31e-02
+ORTH_STEPS,mode=1p:135,steps=102,est_le_1e-6=30,est_le_1e-5=30,est_max=3.86e-09,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.31e-02
+ORTH_STEPS,mode=1p:135,steps=110,est_le_1e-6=30,est_le_1e-5=30,est_max=1.47e-11,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.31e-02
+ORTH_STEPS,mode=1p:135,steps=118,est_le_1e-6=30,est_le_1e-5=30,est_max=2.77e-14,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.31e-02
+ORTH_STEPS,mode=1p:135,steps=126,est_le_1e-6=30,est_le_1e-5=30,est_max=2.99e-17,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.31e-02
+ORTH_STEPS,mode=1p:135,steps=134,est_le_1e-6=30,est_le_1e-5=30,est_max=4.35e-18,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.31e-02
+ORTH_STEPS,mode=1p:135,steps=135,est_le_1e-6=30,est_le_1e-5=30,est_max=1.22e-18,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.31e-02
+PCA_VERIFY,run=orth_1p:135,components=30,eigenvalue_checks=30,residual_checks=30,seconds=11.233238,residual_backend=fp64,fp64_residual_s=11.126179,device_residual_s=0.000000
+ORTH_RESULT,mode=1p:135,steps=135,max_lam_rel=1.31e-02,max_resid=1.33e-02,FAIL (Ritz vectors = the wafer's basis x S on the host, float64; a mode's verdict is a measurement, not part of the job's)
+ORTH_RUN,mode=2p:135,seed=77,start_sha256=890a9a3ebaf1f3ee2fc9599a9beabe871255a6662cbbd7094dc060ca51ff63dd,steps=135,vectors=136,run_s=0.025,basis_read_s=0.629,basis_words_per_pe=136,max_abs_final=1.548e-07,spectral_final=2.847e-07,centering_max=2.040e-08,beta_min_positive=3.792e+05,alpha_max=1.711e+08,first_step_without_norm=0 (0 = none)
+ORTH_STEPS,mode=2p:135,steps=30,est_le_1e-6=7,est_le_1e-5=8,est_max=1.76e+01,lam_rel_le_1e-6=10,lam_rel_le_1e-5=10,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=2p:135,steps=38,est_le_1e-6=10,est_le_1e-5=10,est_max=3.06e-01,lam_rel_le_1e-6=12,lam_rel_le_1e-5=12,lam_rel_max=7.80e-01
+ORTH_STEPS,mode=2p:135,steps=46,est_le_1e-6=12,est_le_1e-5=12,est_max=1.56e-01,lam_rel_le_1e-6=14,lam_rel_le_1e-5=14,lam_rel_max=5.03e-01
+ORTH_STEPS,mode=2p:135,steps=54,est_le_1e-6=13,est_le_1e-5=14,est_max=9.34e-02,lam_rel_le_1e-6=14,lam_rel_le_1e-5=14,lam_rel_max=2.99e-01
+ORTH_STEPS,mode=2p:135,steps=62,est_le_1e-6=14,est_le_1e-5=14,est_max=1.10e-01,lam_rel_le_1e-6=17,lam_rel_le_1e-5=17,lam_rel_max=1.63e-01
+ORTH_STEPS,mode=2p:135,steps=70,est_le_1e-6=17,est_le_1e-5=17,est_max=9.19e-02,lam_rel_le_1e-6=20,lam_rel_le_1e-5=20,lam_rel_max=8.52e-02
+ORTH_STEPS,mode=2p:135,steps=78,est_le_1e-6=19,est_le_1e-5=19,est_max=1.53e-02,lam_rel_le_1e-6=21,lam_rel_le_1e-5=21,lam_rel_max=3.73e-02
+ORTH_STEPS,mode=2p:135,steps=86,est_le_1e-6=21,est_le_1e-5=21,est_max=4.87e-04,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=5.03e-07
+ORTH_STEPS,mode=2p:135,steps=94,est_le_1e-6=30,est_le_1e-5=30,est_max=6.20e-07,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=9.89e-08
+ORTH_STEPS,mode=2p:135,steps=102,est_le_1e-6=30,est_le_1e-5=30,est_max=2.83e-09,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=9.89e-08
+ORTH_STEPS,mode=2p:135,steps=110,est_le_1e-6=30,est_le_1e-5=30,est_max=1.17e-11,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=9.89e-08
+ORTH_STEPS,mode=2p:135,steps=118,est_le_1e-6=30,est_le_1e-5=30,est_max=2.45e-14,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=9.89e-08
+ORTH_STEPS,mode=2p:135,steps=126,est_le_1e-6=30,est_le_1e-5=30,est_max=2.84e-17,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=9.89e-08
+ORTH_STEPS,mode=2p:135,steps=134,est_le_1e-6=30,est_le_1e-5=30,est_max=9.91e-19,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=9.89e-08
+ORTH_STEPS,mode=2p:135,steps=135,est_le_1e-6=30,est_le_1e-5=30,est_max=1.83e-18,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=9.89e-08
+PCA_VERIFY,run=orth_2p:135,components=30,eigenvalue_checks=30,residual_checks=30,seconds=11.293516,residual_backend=fp64,fp64_residual_s=11.186377,device_residual_s=0.000000
+ORTH_RESULT,mode=2p:135,steps=135,max_lam_rel=9.89e-08,max_resid=6.62e-07,PASS (Ritz vectors = the wafer's basis x S on the host, float64; a mode's verdict is a measurement, not part of the job's)
+PCARES_TIME,per_iter_s=0.000141,iters=256,nf=30,steps_per_launch=8
+PCARES_TIME,per_iter_s=0.000149,iters=256,nf=30,steps_per_launch=1
+PROFSTEP,kind=op,nf=0,PROF=0,launch_total=92783,solve=0,pass1=0,pass2=0,projection=0,sum_of_parts=0,totals_of_3=92712;92794;92783
+PROFSTEP,kind=pca,nf=30,PROF=0,launch_total=104908,solve=96081,pass1=8642,pass2=7879,projection=1565,sum_of_parts=114167,totals_of_3=104723;104951;104908
+PROFSTEP,kind=lz,nf=8,PROF=0,launch_total=114531,solve=96081,pass1=14144,pass2=13251,projection=1615,sum_of_parts=125091,totals_of_3=114367;114296;114531
+PROFSTEP,kind=lz,nf=64,PROF=0,launch_total=116263,solve=95983,pass1=14131,pass2=12957,projection=3365,sum_of_parts=126436,totals_of_3=116425;116357;116263
+PROFSTEP,kind=lz,nf=120,PROF=0,launch_total=118700,solve=95996,pass1=14617,pass2=13514,projection=5118,sum_of_parts=129245,totals_of_3=118777;118700;118700
+PCA_OUTPUT,run=lz2:135:1e-06:32,samples=400000,components=30,bytes=51201284,write_s=0.046899,sha256=e940e4ba6c5b0a279a896a5961f925b4c16bd82f0eca3becc0dc2d1c08eee2e8,hash_s=0.034406,residual_backend=fp64
+RESULT_PCA_ALL,S=755,K=2933975,samples=400000,npc=30,runs=3,lanczos_runs=3,PASS
+    PCARES_STEPS,m=1,step,cycles_per_step (max over PEs; last launch of 1 steps):
+    RESULT_PCA_ALL,S=755,K=2933975,samples=400000,npc=30,runs=3,lanczos_runs=3,PASS
+== pc21_std (result) 2026-12-14T16:45:59Z $LOGS/pca_dld_S755_pc21_std_20261214_161417.log
+DLD_STAGE_TIMING {"prepare_s": 0.009095039684325457, "session_open_s": 1633.8853994170204, "stage_s": 3.4122952949255705}
+DLD_RUN_TIMING {"run_call_s": 254.9638452543877}
+  settings: S=755 G=27 CHUNK=1024 NPC=136 components=30 steps/launch=8 tol=1e-06 iters<=400 channels=16 classes=sched:place:b1.0:l0.5
+  mirror (graph stored once): 400,000 samples, 1 per PE at most; outputs (w_out) in the x region (0, 0, 530, 755) (ROW_MAJOR); weights: c21_r128c8_std.npy
+  plan + buffers + float64 operator: 23.8 s
+PCA_LOAD,runtime_s=0.214,load_s=129.608,run_s=6.558,program_s=136.381 (SdkRuntime(), load(), run())
+  tables + 1/N to the wafer: 0.26 s (once)
+PCA_TABLES,tables=18,words=644698275,wire_bytes=2073750950,seconds=0.257,setup_s=160.3 (setup = plan + buffers + float64 operator, the reference, program load)
+RESULT_PCA_STEP,nf=0,project=1.23e-07,Kx=3.34e-07,step=4.38e-07,rayleigh=1.11e-07,PASS
+RESULT_PCA_STEP,nf=2,project=1.54e-07,Kx=4.88e-07,step=3.33e-07,rayleigh=2.10e-08,PASS
+PCA_PARTS,run=0:3000:1e-06,step_launches=492,steps_per_launch=8,start_s=0.1410,step_launch_s=0.0089,hist_read_s=0.6191,hist_read_idle_ms=0.1854,store_s=0.0006,vector_read_s=0.0720,total_s=0.8449 (start = random x H2D + pca_project per component; a launch call returns at once, so hist_read_s = the steps on the wafer + the read of their history, and hist_read_idle = that read with the wafer idle, per launch; store = pca_store call; vector read = the store + the component's D2H)
+PCA_CONV,run=0:3000:1e-06,converged=30,of=30,tol=1e-06,iters_max=3000,steps_min=16,steps_max=384,steps_per_component=24;16;16;24;40;88;104;192;48;112;136;128;160;232;40;56;88;40;88;128;208;208;216;208;208;224;384;64;384;72
+PCA_VERIFY,run=0:3000:1e-06,components=30,eigenvalue_checks=30,residual_checks=30,seconds=11.207117,residual_backend=fp64,fp64_residual_s=11.141794,device_residual_s=0.000000
+PCARES_DONE,run=0:3000:1e-06,npc=30,src=ref
+RESULT_PCA,run=0:3000:1e-06,S=755,K=2933975,samples=400000,npc=30,iters_max=3000,tol=1e-06,steps=3936,pca_s=0.8449,ms_per_step=0.2147,max_lam_rel=3.93e-03,max_resid=1.06e-03,PASS
+PCA_PARTS,run=1:3000:1e-06,step_launches=513,steps_per_launch=8,start_s=0.1304,step_launch_s=0.0074,hist_read_s=0.6449,hist_read_idle_ms=0.1861,store_s=0.0005,vector_read_s=0.0789,total_s=0.8655 (start = random x H2D + pca_project per component; a launch call returns at once, so hist_read_s = the steps on the wafer + the read of their history, and hist_read_idle = that read with the wafer idle, per launch; store = pca_store call; vector read = the store + the component's D2H)
+PCA_CONV,run=1:3000:1e-06,converged=30,of=30,tol=1e-06,iters_max=3000,steps_min=16,steps_max=704,steps_per_component=56;16;16;24;40;48;80;88;32;128;184;88;184;112;64;72;64;72;704;104;312;168;472;88;296;184;64;72;152;120
+PCA_VERIFY,run=1:3000:1e-06,components=30,eigenvalue_checks=30,residual_checks=30,seconds=11.183167,residual_backend=fp64,fp64_residual_s=11.119281,device_residual_s=0.000000
+PCARES_DONE,run=1:3000:1e-06,npc=30,src=ref
+RESULT_PCA,run=1:3000:1e-06,S=755,K=2933975,samples=400000,npc=30,iters_max=3000,tol=1e-06,steps=4104,pca_s=0.8655,ms_per_step=0.2109,max_lam_rel=2.65e-03,max_resid=1.14e-03,PASS
+PCA_PARTS,run=2:3000:1e-06,step_launches=435,steps_per_launch=8,start_s=0.1351,step_launch_s=0.0083,hist_read_s=0.5552,hist_read_idle_ms=0.2072,store_s=0.0007,vector_read_s=0.0703,total_s=0.7728 (start = random x H2D + pca_project per component; a launch call returns at once, so hist_read_s = the steps on the wafer + the read of their history, and hist_read_idle = that read with the wafer idle, per launch; store = pca_store call; vector read = the store + the component's D2H)
+PCA_CONV,run=2:3000:1e-06,converged=30,of=30,tol=1e-06,iters_max=3000,steps_min=8,steps_max=496,steps_per_component=40;8;16;16;32;64;176;112;40;120;176;392;136;176;32;64;88;64;496;88;152;120;144;112;120;240;56;72;64;64
+PCA_VERIFY,run=2:3000:1e-06,components=30,eigenvalue_checks=30,residual_checks=30,seconds=11.078206,residual_backend=fp64,fp64_residual_s=11.014436,device_residual_s=0.000000
+PCARES_DONE,run=2:3000:1e-06,npc=30,src=ref
+RESULT_PCA,run=2:3000:1e-06,S=755,K=2933975,samples=400000,npc=30,iters_max=3000,tol=1e-06,steps=3480,pca_s=0.7728,ms_per_step=0.2221,max_lam_rel=5.28e-03,max_resid=1.24e-03,PASS
+LANCZOS_PARTS,run=lz0:135:1e-06:32,steps=96,launches=3,start_s=0.00516,step_launch_s=0.00007,hist_read_s=0.01534,hist_read_idle_ms=0.3303,tridiag_s=0.00218,tridiag_calls=3,tridiag_final_s=0.00099,ritz_s=0.01322,total_s=0.03698 (start = random x H2D + pca_project + pca_store; a launch call returns at once, so hist_read_s = the steps on the wafer (operator, two all-reduces, projections) + the read of alpha, beta from one PE column, and hist_read_idle = that read with the wafer idle, per launch; tridiag = the host's float64 eigensolve and convergence test after each launch, and the final one; ritz = S to the wafer, lz_ritz launches, vectors D2H and unpack)
+LANCZOS_CONV,run=lz0:135:1e-06:32,steps=96,steps_cap=135,basis_slots=136,headroom_steps=39,components=30,tol=1e-06,est_le_1e-4=30,est_le_1e-5=30,est_le_1e-6=30,est_le_1e-8=30,converged=1
+LANCZOS_RITZ,run=lz0:135:1e-06:32,theta=1.478612992e+09;1.291876599e+09;6.143186800e+08;2.269497735e+08;1.458792507e+08;1.204425308e+08;1.082872577e+08;1.037338861e+08;1.004234882e+08;8.483094947e+07;8.092825490e+07;7.810889074e+07;7.729861020e+07;7.519240114e+07;7.387217576e+07;6.806621535e+07;6.149416198e+07;6.059308070e+07;5.707037315e+07;5.684225114e+07;5.430568278e+07;5.367115966e+07;5.265625133e+07;5.237702109e+07;5.129083783e+07;5.026778117e+07;4.946663753e+07;4.933343218e+07;4.506374088e+07;4.462213890e+07
+LANCZOS_EST,run=lz0:135:1e-06:32,est=0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;1.078e-26;5.999e-25;5.146e-24;3.369e-23;2.528e-22;6.181e-22;7.959e-22;8.289e-20;8.570e-20;2.651e-18;7.644e-18;2.292e-17;1.103e-16;5.503e-14;6.047e-15;1.519e-14;1.067e-13;2.893e-12;1.293e-11;1.303e-10;3.880e-10
+PCA_VERIFY,run=lz0:135:1e-06:32,components=30,eigenvalue_checks=30,residual_checks=30,seconds=11.146230,residual_backend=fp64,fp64_residual_s=11.050022,device_residual_s=0.000000
+LANCZOS_WAFER,run=lz0:135:1e-06:32,project=100031,steps=11047887,per_step=115082,ritz=112186,per_ritz_launch=28046,total=11260104,total_ms=13.247 (cycles, max over PEs per launch, summed over the run's 8 launches; untimed replay)
+PCARES_DONE,run=lz0:135:1e-06:32,npc=30,src=ref
+RESULT_LANCZOS,run=lz0:135:1e-06:32,S=755,K=2933975,samples=400000,npc=30,steps=96,launches=3,steps_per_launch=32,tol=1e-06,converged=1,est_max=3.88e-10,lanczos_s=0.0228,ritz_s=0.0142,pca_s=0.0370,ms_per_step=0.2372,max_lam_rel=8.31e-08,max_resid=6.95e-07,PASS
+LANCZOS_PARTS,run=lz1:135:1e-06:32,steps=96,launches=3,start_s=0.00644,step_launch_s=0.00007,hist_read_s=0.01548,hist_read_idle_ms=0.3510,tridiag_s=0.00158,tridiag_calls=3,tridiag_final_s=0.00100,ritz_s=0.01389,total_s=0.03847 (start = random x H2D + pca_project + pca_store; a launch call returns at once, so hist_read_s = the steps on the wafer (operator, two all-reduces, projections) + the read of alpha, beta from one PE column, and hist_read_idle = that read with the wafer idle, per launch; tridiag = the host's float64 eigensolve and convergence test after each launch, and the final one; ritz = S to the wafer, lz_ritz launches, vectors D2H and unpack)
+LANCZOS_CONV,run=lz1:135:1e-06:32,steps=96,steps_cap=135,basis_slots=136,headroom_steps=39,components=30,tol=1e-06,est_le_1e-4=30,est_le_1e-5=30,est_le_1e-6=30,est_le_1e-8=30,converged=1
+LANCZOS_RITZ,run=lz1:135:1e-06:32,theta=1.478612873e+09;1.291876466e+09;6.143186622e+08;2.269497423e+08;1.458792543e+08;1.204425436e+08;1.082872637e+08;1.037338879e+08;1.004234919e+08;8.483095160e+07;8.092824981e+07;7.810889381e+07;7.729860796e+07;7.519240323e+07;7.387217513e+07;6.806622058e+07;6.149415835e+07;6.059308182e+07;5.707036878e+07;5.684225019e+07;5.430567962e+07;5.367116184e+07;5.265624438e+07;5.237701851e+07;5.129083662e+07;5.026777897e+07;4.946663408e+07;4.933343119e+07;4.506373951e+07;4.462213743e+07
+LANCZOS_EST,run=lz1:135:1e-06:32,est=0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;3.733e-28;3.582e-26;4.955e-24;4.560e-24;3.370e-23;8.829e-24;1.688e-24;2.492e-20;6.055e-21;1.293e-18;3.428e-19;3.666e-17;8.834e-17;2.106e-13;2.426e-14;5.988e-14;3.116e-13;9.605e-12;5.139e-12;2.122e-10;4.767e-10
+PCA_VERIFY,run=lz1:135:1e-06:32,components=30,eigenvalue_checks=30,residual_checks=30,seconds=11.202200,residual_backend=fp64,fp64_residual_s=11.131522,device_residual_s=0.000000
+LANCZOS_WAFER,run=lz1:135:1e-06:32,project=127306,steps=11044601,per_step=115048,ritz=112114,per_ritz_launch=28028,total=11284021,total_ms=13.275 (cycles, max over PEs per launch, summed over the run's 8 launches; untimed replay)
+PCARES_DONE,run=lz1:135:1e-06:32,npc=30,src=ref
+RESULT_LANCZOS,run=lz1:135:1e-06:32,S=755,K=2933975,samples=400000,npc=30,steps=96,launches=3,steps_per_launch=32,tol=1e-06,converged=1,est_max=4.77e-10,lanczos_s=0.0236,ritz_s=0.0149,pca_s=0.0385,ms_per_step=0.2456,max_lam_rel=1.56e-07,max_resid=8.65e-07,PASS
+LANCZOS_PARTS,run=lz2:135:1e-06:32,steps=96,launches=3,start_s=0.00710,step_launch_s=0.00007,hist_read_s=0.01552,hist_read_idle_ms=0.3300,tridiag_s=0.00160,tridiag_calls=3,tridiag_final_s=0.00121,ritz_s=0.01268,total_s=0.03819 (start = random x H2D + pca_project + pca_store; a launch call returns at once, so hist_read_s = the steps on the wafer (operator, two all-reduces, projections) + the read of alpha, beta from one PE column, and hist_read_idle = that read with the wafer idle, per launch; tridiag = the host's float64 eigensolve and convergence test after each launch, and the final one; ritz = S to the wafer, lz_ritz launches, vectors D2H and unpack)
+LANCZOS_CONV,run=lz2:135:1e-06:32,steps=96,steps_cap=135,basis_slots=136,headroom_steps=39,components=30,tol=1e-06,est_le_1e-4=30,est_le_1e-5=30,est_le_1e-6=30,est_le_1e-8=30,converged=1
+LANCZOS_RITZ,run=lz2:135:1e-06:32,theta=1.478613136e+09;1.291876680e+09;6.143186798e+08;2.269497972e+08;1.458792435e+08;1.204425332e+08;1.082872586e+08;1.037338823e+08;1.004234882e+08;8.483094628e+07;8.092825586e+07;7.810888879e+07;7.729860568e+07;7.519240557e+07;7.387217636e+07;6.806621309e+07;6.149416158e+07;6.059307872e+07;5.707036930e+07;5.684225003e+07;5.430568050e+07;5.367115687e+07;5.265624711e+07;5.237701854e+07;5.129083593e+07;5.026778066e+07;4.946663792e+07;4.933343201e+07;4.506373939e+07;4.462213642e+07
+LANCZOS_EST,run=lz2:135:1e-06:32,est=0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;2.254e-27;1.160e-25;1.203e-23;2.091e-23;1.114e-20;4.759e-23;2.420e-22;5.025e-20;3.045e-20;3.741e-18;3.024e-18;2.081e-17;8.035e-17;3.281e-15;5.299e-15;2.669e-14;8.851e-13;3.571e-12;1.107e-12;1.565e-10;3.192e-10
+PCA_VERIFY,run=lz2:135:1e-06:32,components=30,eigenvalue_checks=30,residual_checks=30,seconds=11.217916,residual_backend=fp64,fp64_residual_s=11.148942,device_residual_s=0.000000
+LANCZOS_WAFER,run=lz2:135:1e-06:32,project=144318,steps=11042485,per_step=115026,ritz=112192,per_ritz_launch=28048,total=11298995,total_ms=13.293 (cycles, max over PEs per launch, summed over the run's 8 launches; untimed replay)
+PCARES_DONE,run=lz2:135:1e-06:32,npc=30,src=ref
+RESULT_LANCZOS,run=lz2:135:1e-06:32,S=755,K=2933975,samples=400000,npc=30,steps=96,launches=3,steps_per_launch=32,tol=1e-06,converged=1,est_max=3.19e-10,lanczos_s=0.0243,ritz_s=0.0139,pca_s=0.0382,ms_per_step=0.2531,max_lam_rel=1.43e-07,max_resid=5.92e-07,PASS
+LANCZOS_TIME,per_step_s=0.000159,steps=128,basis=97..105,steps_per_launch=8
+LANCZOS_TIME,per_step_s=0.000159,steps=128,basis=97..129,steps_per_launch=32
+LANCZOS_STEPS,basis=97..105,step,cycles_per_step (max over PEs; 8 steps; each part summed over its two all-reduces / projections):
+ORTH_RUN,mode=1p:135,seed=77,start_sha256=890a9a3ebaf1f3ee2fc9599a9beabe871255a6662cbbd7094dc060ca51ff63dd,steps=135,vectors=136,run_s=0.046,basis_read_s=0.622,basis_words_per_pe=136,max_abs_final=9.486e+00,spectral_final=1.318e+01,centering_max=4.548e-04,beta_min_positive=2.895e+06,alpha_max=8.661e+08,first_step_without_norm=27 (0 = none)
+ORTH_STEPS,mode=1p:135,steps=30,est_le_1e-6=27,est_le_1e-5=27,est_max=nan,lam_rel_le_1e-6=1,lam_rel_le_1e-5=2,lam_rel_max=1.25e+00
+ORTH_STEPS,mode=1p:135,steps=38,est_le_1e-6=24,est_le_1e-5=24,est_max=nan,lam_rel_le_1e-6=1,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:135,steps=46,est_le_1e-6=24,est_le_1e-5=24,est_max=nan,lam_rel_le_1e-6=1,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:135,steps=54,est_le_1e-6=24,est_le_1e-5=24,est_max=nan,lam_rel_le_1e-6=1,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:135,steps=62,est_le_1e-6=24,est_le_1e-5=24,est_max=nan,lam_rel_le_1e-6=1,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:135,steps=70,est_le_1e-6=24,est_le_1e-5=24,est_max=nan,lam_rel_le_1e-6=1,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:135,steps=78,est_le_1e-6=24,est_le_1e-5=24,est_max=nan,lam_rel_le_1e-6=1,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:135,steps=86,est_le_1e-6=24,est_le_1e-5=24,est_max=nan,lam_rel_le_1e-6=1,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:135,steps=94,est_le_1e-6=24,est_le_1e-5=24,est_max=nan,lam_rel_le_1e-6=1,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:135,steps=102,est_le_1e-6=24,est_le_1e-5=24,est_max=nan,lam_rel_le_1e-6=1,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:135,steps=110,est_le_1e-6=24,est_le_1e-5=24,est_max=nan,lam_rel_le_1e-6=1,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:135,steps=118,est_le_1e-6=24,est_le_1e-5=24,est_max=nan,lam_rel_le_1e-6=1,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:135,steps=126,est_le_1e-6=24,est_le_1e-5=24,est_max=nan,lam_rel_le_1e-6=1,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:135,steps=134,est_le_1e-6=24,est_le_1e-5=24,est_max=nan,lam_rel_le_1e-6=1,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:135,steps=135,est_le_1e-6=24,est_le_1e-5=24,est_max=nan,lam_rel_le_1e-6=1,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_RESULT,mode=1p:135,steps=135,max_lam_rel=inf,max_resid=inf,FAIL (Ritz vectors = the wafer's basis x S on the host, float64; a mode's verdict is a measurement, not part of the job's)
+ORTH_RUN,mode=2p:135,seed=77,start_sha256=890a9a3ebaf1f3ee2fc9599a9beabe871255a6662cbbd7094dc060ca51ff63dd,steps=135,vectors=136,run_s=0.024,basis_read_s=0.637,basis_words_per_pe=136,max_abs_final=1.481e-07,spectral_final=2.803e-07,centering_max=1.817e-08,beta_min_positive=2.895e+06,alpha_max=8.661e+08,first_step_without_norm=0 (0 = none)
+ORTH_STEPS,mode=2p:135,steps=30,est_le_1e-6=6,est_le_1e-5=8,est_max=6.83e+00,lam_rel_le_1e-6=9,lam_rel_le_1e-5=10,lam_rel_max=9.99e-01
+ORTH_STEPS,mode=2p:135,steps=38,est_le_1e-6=9,est_le_1e-5=10,est_max=3.21e-01,lam_rel_le_1e-6=10,lam_rel_le_1e-5=11,lam_rel_max=7.64e-01
+ORTH_STEPS,mode=2p:135,steps=46,est_le_1e-6=11,est_le_1e-5=12,est_max=1.51e-01,lam_rel_le_1e-6=16,lam_rel_le_1e-5=16,lam_rel_max=4.41e-01
+ORTH_STEPS,mode=2p:135,steps=54,est_le_1e-6=16,est_le_1e-5=16,est_max=1.60e-01,lam_rel_le_1e-6=18,lam_rel_le_1e-5=18,lam_rel_max=2.18e-01
+ORTH_STEPS,mode=2p:135,steps=62,est_le_1e-6=18,est_le_1e-5=18,est_max=3.33e-02,lam_rel_le_1e-6=19,lam_rel_le_1e-5=20,lam_rel_max=9.58e-02
+ORTH_STEPS,mode=2p:135,steps=70,est_le_1e-6=18,est_le_1e-5=19,est_max=2.53e-02,lam_rel_le_1e-6=22,lam_rel_le_1e-5=22,lam_rel_max=1.08e-03
+ORTH_STEPS,mode=2p:135,steps=78,est_le_1e-6=22,est_le_1e-5=26,est_max=5.56e-05,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.50e-07
+ORTH_STEPS,mode=2p:135,steps=86,est_le_1e-6=30,est_le_1e-5=30,est_max=6.80e-07,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.50e-07
+ORTH_STEPS,mode=2p:135,steps=94,est_le_1e-6=30,est_le_1e-5=30,est_max=2.64e-09,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.50e-07
+ORTH_STEPS,mode=2p:135,steps=102,est_le_1e-6=30,est_le_1e-5=30,est_max=4.85e-12,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.50e-07
+ORTH_STEPS,mode=2p:135,steps=110,est_le_1e-6=30,est_le_1e-5=30,est_max=5.44e-15,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.50e-07
+ORTH_STEPS,mode=2p:135,steps=118,est_le_1e-6=30,est_le_1e-5=30,est_max=5.06e-18,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.50e-07
+ORTH_STEPS,mode=2p:135,steps=126,est_le_1e-6=30,est_le_1e-5=30,est_max=1.33e-17,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.50e-07
+ORTH_STEPS,mode=2p:135,steps=134,est_le_1e-6=30,est_le_1e-5=30,est_max=1.84e-18,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.50e-07
+ORTH_STEPS,mode=2p:135,steps=135,est_le_1e-6=30,est_le_1e-5=30,est_max=1.60e-18,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.50e-07
+PCA_VERIFY,run=orth_2p:135,components=30,eigenvalue_checks=30,residual_checks=30,seconds=11.222149,residual_backend=fp64,fp64_residual_s=11.114949,device_residual_s=0.000000
+ORTH_RESULT,mode=2p:135,steps=135,max_lam_rel=1.50e-07,max_resid=7.26e-07,PASS (Ritz vectors = the wafer's basis x S on the host, float64; a mode's verdict is a measurement, not part of the job's)
+PCARES_TIME,per_iter_s=0.000140,iters=256,nf=30,steps_per_launch=8
+PCARES_TIME,per_iter_s=0.000144,iters=256,nf=30,steps_per_launch=1
+PROFSTEP,kind=op,nf=0,PROF=0,launch_total=92555,solve=0,pass1=0,pass2=0,projection=0,sum_of_parts=0,totals_of_3=92634;92732;92555
+PROFSTEP,kind=pca,nf=30,PROF=0,launch_total=104532,solve=96169,pass1=8393,pass2=7670,projection=1565,sum_of_parts=113797,totals_of_3=104842;104663;104532
+PROFSTEP,kind=lz,nf=8,PROF=0,launch_total=114495,solve=96089,pass1=14096,pass2=13199,projection=1615,sum_of_parts=124999,totals_of_3=114329;114285;114495
+PROFSTEP,kind=lz,nf=64,PROF=0,launch_total=116299,solve=96024,pass1=14292,pass2=13166,projection=3365,sum_of_parts=126847,totals_of_3=116382;116506;116299
+PROFSTEP,kind=lz,nf=120,PROF=0,launch_total=118783,solve=96075,pass1=14876,pass2=13766,projection=5118,sum_of_parts=129835,totals_of_3=118768;118657;118783
+PCA_OUTPUT,run=lz2:135:1e-06:32,samples=400000,components=30,bytes=51201284,write_s=0.047030,sha256=8be5084a7eb917e5077ac3170cad26c82215b670e7bb4c447bf8bf5648f4ab86,hash_s=0.033067,residual_backend=fp64
+RESULT_PCA_ALL,S=755,K=2933975,samples=400000,npc=30,runs=3,lanczos_runs=3,PASS
+    PCARES_STEPS,m=1,step,cycles_per_step (max over PEs; last launch of 1 steps):
+    RESULT_PCA_ALL,S=755,K=2933975,samples=400000,npc=30,runs=3,lanczos_runs=3,PASS
+== pkg1_std (result) 2026-12-14T16:40:30Z $LOGS/pca_dld_S755_pkg1_std_20261214_161417.log
+DLD_STAGE_TIMING {"prepare_s": 0.005670114886015654, "session_open_s": 1274.7190312803723, "stage_s": 3.337892524898052}
+DLD_RUN_TIMING {"run_call_s": 292.0394204678014}
+  settings: S=755 G=27 CHUNK=1024 NPC=320 components=30 steps/launch=8 tol=1e-06 iters<=400 channels=16 classes=sched:place:b1.0:l0.5
+  mirror (graph stored once): 6,404 samples, 1 per PE at most; outputs (w_out) in the x region (0, 0, 9, 755) (ROW_MAJOR); weights: std.npy
+  plan + buffers + float64 operator: 30.8 s
+PCA_LOAD,runtime_s=0.258,load_s=133.468,run_s=6.619,program_s=140.345 (SdkRuntime(), load(), run())
+  tables + 1/N to the wafer: 0.27 s (once)
+PCA_TABLES,tables=18,words=666359225,wire_bytes=2534331150,seconds=0.275,setup_s=171.1 (setup = plan + buffers + float64 operator, the reference, program load)
+RESULT_PCA_STEP,nf=0,project=1.41e-07,Kx=4.07e-07,step=2.34e-07,rayleigh=1.08e-07,PASS
+RESULT_PCA_STEP,nf=2,project=1.21e-07,Kx=2.28e-07,step=1.68e-07,rayleigh=6.48e-08,PASS
+PCA_PARTS,run=0:3000:1e-06,step_launches=1250,steps_per_launch=8,start_s=0.0068,step_launch_s=0.0230,hist_read_s=1.6048,hist_read_idle_ms=0.2503,store_s=0.0006,vector_read_s=0.0065,total_s=1.6488 (start = random x H2D + pca_project per component; a launch call returns at once, so hist_read_s = the steps on the wafer + the read of their history, and hist_read_idle = that read with the wafer idle, per launch; store = pca_store call; vector read = the store + the component's D2H)
+PCA_CONV,run=0:3000:1e-06,converged=30,of=30,tol=1e-06,iters_max=3000,steps_min=16,steps_max=1160,steps_per_component=16;16;32;32;40;32;72;64;120;688;232;272;488;272;344;1160;528;208;368;248;304;328;584;528;536;392;344;160;704;888
+PCA_VERIFY,run=0:3000:1e-06,components=30,eigenvalue_checks=30,residual_checks=30,seconds=14.567854,residual_backend=fp64,fp64_residual_s=14.564990,device_residual_s=0.000000
+PCARES_DONE,run=0:3000:1e-06,npc=30,src=ref
+RESULT_PCA,run=0:3000:1e-06,S=755,K=4348718,samples=6404,npc=30,iters_max=3000,tol=1e-06,steps=10000,pca_s=1.6488,ms_per_step=0.1649,max_lam_rel=5.59e-04,max_resid=1.41e-03,PASS
+PCA_PARTS,run=1:3000:1e-06,step_launches=1197,steps_per_launch=8,start_s=0.0069,step_launch_s=0.0240,hist_read_s=1.5743,hist_read_idle_ms=0.1846,store_s=0.0006,vector_read_s=0.0068,total_s=1.6205 (start = random x H2D + pca_project per component; a launch call returns at once, so hist_read_s = the steps on the wafer + the read of their history, and hist_read_idle = that read with the wafer idle, per launch; store = pca_store call; vector read = the store + the component's D2H)
+PCA_CONV,run=1:3000:1e-06,converged=30,of=30,tol=1e-06,iters_max=3000,steps_min=8,steps_max=1080,steps_per_component=8;16;32;24;40;32;56;104;176;344;240;312;544;192;384;1080;624;528;344;352;600;176;496;344;352;312;712;536;344;272
+PCA_VERIFY,run=1:3000:1e-06,components=30,eigenvalue_checks=30,residual_checks=30,seconds=14.560619,residual_backend=fp64,fp64_residual_s=14.558186,device_residual_s=0.000000
+PCARES_DONE,run=1:3000:1e-06,npc=30,src=ref
+RESULT_PCA,run=1:3000:1e-06,S=755,K=4348718,samples=6404,npc=30,iters_max=3000,tol=1e-06,steps=9576,pca_s=1.6205,ms_per_step=0.1692,max_lam_rel=4.51e-04,max_resid=1.27e-03,PASS
+PCA_PARTS,run=2:3000:1e-06,step_launches=1233,steps_per_launch=8,start_s=0.0068,step_launch_s=0.0227,hist_read_s=1.5925,hist_read_idle_ms=0.1863,store_s=0.0006,vector_read_s=0.0070,total_s=1.6365 (start = random x H2D + pca_project per component; a launch call returns at once, so hist_read_s = the steps on the wafer + the read of their history, and hist_read_idle = that read with the wafer idle, per launch; store = pca_store call; vector read = the store + the component's D2H)
+PCA_CONV,run=2:3000:1e-06,converged=30,of=30,tol=1e-06,iters_max=3000,steps_min=8,steps_max=912,steps_per_component=8;16;24;32;40;56;72;88;528;344;184;280;384;216;304;464;648;472;464;400;264;488;432;480;312;416;488;584;464;912
+PCA_VERIFY,run=2:3000:1e-06,components=30,eigenvalue_checks=30,residual_checks=30,seconds=14.555256,residual_backend=fp64,fp64_residual_s=14.552917,device_residual_s=0.000000
+PCARES_DONE,run=2:3000:1e-06,npc=30,src=ref
+RESULT_PCA,run=2:3000:1e-06,S=755,K=4348718,samples=6404,npc=30,iters_max=3000,tol=1e-06,steps=9864,pca_s=1.6365,ms_per_step=0.1659,max_lam_rel=3.54e-04,max_resid=1.39e-03,PASS
+LANCZOS_PARTS,run=lz0:319:1e-06:32,steps=256,launches=8,start_s=0.00024,step_launch_s=0.00027,hist_read_s=0.04357,hist_read_idle_ms=0.3496,tridiag_s=0.03194,tridiag_calls=8,tridiag_final_s=0.01018,ritz_s=0.00403,total_s=0.09026 (start = random x H2D + pca_project + pca_store; a launch call returns at once, so hist_read_s = the steps on the wafer (operator, two all-reduces, projections) + the read of alpha, beta from one PE column, and hist_read_idle = that read with the wafer idle, per launch; tridiag = the host's float64 eigensolve and convergence test after each launch, and the final one; ritz = S to the wafer, lz_ritz launches, vectors D2H and unpack)
+LANCZOS_CONV,run=lz0:319:1e-06:32,steps=256,steps_cap=319,basis_slots=320,headroom_steps=63,components=30,tol=1e-06,est_le_1e-4=30,est_le_1e-5=30,est_le_1e-6=30,est_le_1e-8=29,converged=1
+LANCZOS_RITZ,run=lz0:319:1e-06:32,theta=2.107302847e+08;6.467838443e+07;2.652131716e+07;2.053323601e+07;1.597080986e+07;1.353294137e+07;1.187399179e+07;1.099835462e+07;1.010939208e+07;1.003888941e+07;9.964655236e+06;9.917151509e+06;9.797279540e+06;9.764762009e+06;9.756014682e+06;9.680298555e+06;9.643395732e+06;9.601469388e+06;9.591973350e+06;9.551084107e+06;9.484328026e+06;9.458914589e+06;9.454488449e+06;9.433005652e+06;9.401853783e+06;9.364217150e+06;9.331654285e+06;9.300475191e+06;9.294529553e+06;9.277228151e+06
+LANCZOS_EST,run=lz0:319:1e-06:32,est=0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;3.266e-28;1.532e-27;1.354e-23;1.870e-22;1.123e-21;1.430e-21;2.585e-19;1.159e-18;2.122e-18;1.039e-18;4.103e-18;8.633e-17;3.103e-16;2.684e-16;3.073e-15;5.435e-14;7.211e-12;1.798e-09;3.188e-09;1.233e-08
+PCA_VERIFY,run=lz0:319:1e-06:32,components=30,eigenvalue_checks=30,residual_checks=30,seconds=14.506412,residual_backend=fp64,fp64_residual_s=14.503920,device_residual_s=0.000000
+LANCZOS_WAFER,run=lz0:319:1e-06:32,project=58271,steps=31467777,per_step=122921,ritz=267564,per_ritz_launch=33446,total=31793612,total_ms=37.404 (cycles, max over PEs per launch, summed over the run's 17 launches; untimed replay)
+PCARES_DONE,run=lz0:319:1e-06:32,npc=30,src=ref
+RESULT_LANCZOS,run=lz0:319:1e-06:32,S=755,K=4348718,samples=6404,npc=30,steps=256,launches=8,steps_per_launch=32,tol=1e-06,converged=1,est_max=1.23e-08,lanczos_s=0.0760,ritz_s=0.0142,pca_s=0.0903,ms_per_step=0.2971,max_lam_rel=1.95e-07,max_resid=4.73e-07,PASS
+LANCZOS_PARTS,run=lz1:319:1e-06:32,steps=256,launches=8,start_s=0.00028,step_launch_s=0.00025,hist_read_s=0.05122,hist_read_idle_ms=0.3798,tridiag_s=0.06661,tridiag_calls=8,tridiag_final_s=0.01049,ritz_s=0.00408,total_s=0.13294 (start = random x H2D + pca_project + pca_store; a launch call returns at once, so hist_read_s = the steps on the wafer (operator, two all-reduces, projections) + the read of alpha, beta from one PE column, and hist_read_idle = that read with the wafer idle, per launch; tridiag = the host's float64 eigensolve and convergence test after each launch, and the final one; ritz = S to the wafer, lz_ritz launches, vectors D2H and unpack)
+LANCZOS_CONV,run=lz1:319:1e-06:32,steps=256,steps_cap=319,basis_slots=320,headroom_steps=63,components=30,tol=1e-06,est_le_1e-4=30,est_le_1e-5=30,est_le_1e-6=30,est_le_1e-8=28,converged=1
+LANCZOS_RITZ,run=lz1:319:1e-06:32,theta=2.107302864e+08;6.467838265e+07;2.652132074e+07;2.053323752e+07;1.597080617e+07;1.353294046e+07;1.187399043e+07;1.099835488e+07;1.010939247e+07;1.003888931e+07;9.964655217e+06;9.917151572e+06;9.797279777e+06;9.764761880e+06;9.756014457e+06;9.680298378e+06;9.643395852e+06;9.601469305e+06;9.591973596e+06;9.551084148e+06;9.484328068e+06;9.458914658e+06;9.454487931e+06;9.433005818e+06;9.401853814e+06;9.364217052e+06;9.331654291e+06;9.300474987e+06;9.294529325e+06;9.277228141e+06
+LANCZOS_EST,run=lz1:319:1e-06:32,est=0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;2.542e-29;2.870e-28;4.794e-24;1.318e-22;5.798e-21;2.068e-21;3.942e-19;1.089e-18;2.157e-19;2.392e-19;9.948e-18;1.533e-16;2.546e-16;2.431e-15;7.297e-14;1.612e-13;2.012e-11;3.840e-09;3.115e-08;3.603e-08
+PCA_VERIFY,run=lz1:319:1e-06:32,components=30,eigenvalue_checks=30,residual_checks=30,seconds=14.502016,residual_backend=fp64,fp64_residual_s=14.499504,device_residual_s=0.000000
+LANCZOS_WAFER,run=lz1:319:1e-06:32,project=23071,steps=31470988,per_step=122934,ritz=267478,per_ritz_launch=33435,total=31761537,total_ms=37.367 (cycles, max over PEs per launch, summed over the run's 17 launches; untimed replay)
+PCARES_DONE,run=lz1:319:1e-06:32,npc=30,src=ref
+RESULT_LANCZOS,run=lz1:319:1e-06:32,S=755,K=4348718,samples=6404,npc=30,steps=256,launches=8,steps_per_launch=32,tol=1e-06,converged=1,est_max=3.60e-08,lanczos_s=0.1184,ritz_s=0.0146,pca_s=0.1329,ms_per_step=0.4624,max_lam_rel=1.09e-07,max_resid=5.35e-07,PASS
+LANCZOS_PARTS,run=lz2:319:1e-06:32,steps=256,launches=8,start_s=0.00027,step_launch_s=0.00026,hist_read_s=0.04369,hist_read_idle_ms=0.3237,tridiag_s=0.03649,tridiag_calls=8,tridiag_final_s=0.01026,ritz_s=0.00354,total_s=0.09454 (start = random x H2D + pca_project + pca_store; a launch call returns at once, so hist_read_s = the steps on the wafer (operator, two all-reduces, projections) + the read of alpha, beta from one PE column, and hist_read_idle = that read with the wafer idle, per launch; tridiag = the host's float64 eigensolve and convergence test after each launch, and the final one; ritz = S to the wafer, lz_ritz launches, vectors D2H and unpack)
+LANCZOS_CONV,run=lz2:319:1e-06:32,steps=256,steps_cap=319,basis_slots=320,headroom_steps=63,components=30,tol=1e-06,est_le_1e-4=30,est_le_1e-5=30,est_le_1e-6=30,est_le_1e-8=29,converged=1
+LANCZOS_RITZ,run=lz2:319:1e-06:32,theta=2.107302846e+08;6.467838477e+07;2.652131816e+07;2.053323875e+07;1.597080697e+07;1.353294081e+07;1.187399106e+07;1.099835543e+07;1.010939232e+07;1.003888936e+07;9.964655453e+06;9.917151535e+06;9.797279997e+06;9.764762189e+06;9.756014941e+06;9.680298598e+06;9.643395843e+06;9.601469609e+06;9.591973532e+06;9.551084144e+06;9.484328054e+06;9.458914608e+06;9.454487935e+06;9.433005832e+06;9.401853482e+06;9.364217188e+06;9.331654244e+06;9.300475092e+06;9.294529440e+06;9.277228077e+06
+LANCZOS_EST,run=lz2:319:1e-06:32,est=0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;0.000e+00;6.012e-30;1.034e-29;1.423e-25;4.013e-23;7.394e-23;9.953e-23;2.029e-21;3.316e-20;2.614e-20;4.449e-20;8.405e-19;2.085e-15;1.722e-15;2.367e-16;2.243e-15;2.607e-13;1.139e-11;1.908e-09;1.598e-09;2.394e-08
+PCA_VERIFY,run=lz2:319:1e-06:32,components=30,eigenvalue_checks=30,residual_checks=30,seconds=14.575132,residual_backend=fp64,fp64_residual_s=14.572585,device_residual_s=0.000000
+LANCZOS_WAFER,run=lz2:319:1e-06:32,project=28325,steps=31468849,per_step=122925,ritz=267566,per_ritz_launch=33446,total=31764740,total_ms=37.370 (cycles, max over PEs per launch, summed over the run's 17 launches; untimed replay)
+PCARES_DONE,run=lz2:319:1e-06:32,npc=30,src=ref
+RESULT_LANCZOS,run=lz2:319:1e-06:32,S=755,K=4348718,samples=6404,npc=30,steps=256,launches=8,steps_per_launch=32,tol=1e-06,converged=1,est_max=2.39e-08,lanczos_s=0.0807,ritz_s=0.0138,pca_s=0.0945,ms_per_step=0.3154,max_lam_rel=5.40e-08,max_resid=5.74e-07,PASS
+LANCZOS_TIME,per_step_s=0.000173,steps=128,basis=257..265,steps_per_launch=8
+LANCZOS_TIME,per_step_s=0.000174,steps=128,basis=257..289,steps_per_launch=32
+LANCZOS_STEPS,basis=257..265,step,cycles_per_step (max over PEs; 8 steps; each part summed over its two all-reduces / projections):
+ORTH_RUN,mode=1p:319,seed=77,start_sha256=4949dae1a5dbbcdecd84a4de3763561860ae005fd0a4aede4677c2a7cf57d18e,steps=319,vectors=320,run_s=0.108,basis_read_s=0.009,basis_words_per_pe=320,max_abs_final=3.471e+00,spectral_final=4.564e+00,centering_max=5.378e-04,beta_min_positive=1.904e+06,alpha_max=1.465e+08,first_step_without_norm=19 (0 = none)
+ORTH_STEPS,mode=1p:319,steps=30,est_le_1e-6=19,est_le_1e-5=19,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.02e+00
+ORTH_STEPS,mode=1p:319,steps=38,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=46,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=54,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=62,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=70,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=78,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=86,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=94,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=102,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=110,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=118,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=126,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=134,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=142,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=150,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=158,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=166,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=174,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=182,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=190,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=198,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=206,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=214,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=222,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=230,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=238,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=246,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=254,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=262,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=270,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=278,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=286,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=294,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=302,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=310,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=318,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_STEPS,mode=1p:319,steps=319,est_le_1e-6=18,est_le_1e-5=18,est_max=nan,lam_rel_le_1e-6=2,lam_rel_le_1e-5=2,lam_rel_max=1.00e+00
+ORTH_RESULT,mode=1p:319,steps=319,max_lam_rel=inf,max_resid=inf,FAIL (Ritz vectors = the wafer's basis x S on the host, float64; a mode's verdict is a measurement, not part of the job's)
+ORTH_RUN,mode=2p:319,seed=77,start_sha256=4949dae1a5dbbcdecd84a4de3763561860ae005fd0a4aede4677c2a7cf57d18e,steps=319,vectors=320,run_s=0.055,basis_read_s=0.008,basis_words_per_pe=320,max_abs_final=1.830e-07,spectral_final=3.870e-07,centering_max=1.995e-08,beta_min_positive=2.097e+06,alpha_max=1.465e+08,first_step_without_norm=0 (0 = none)
+ORTH_STEPS,mode=2p:319,steps=30,est_le_1e-6=6,est_le_1e-5=6,est_max=4.95e-01,lam_rel_le_1e-6=7,lam_rel_le_1e-5=7,lam_rel_max=9.81e-01
+ORTH_STEPS,mode=2p:319,steps=38,est_le_1e-6=6,est_le_1e-5=8,est_max=2.41e-01,lam_rel_le_1e-6=8,lam_rel_le_1e-5=8,lam_rel_max=8.09e-01
+ORTH_STEPS,mode=2p:319,steps=46,est_le_1e-6=8,est_le_1e-5=8,est_max=1.30e-01,lam_rel_le_1e-6=8,lam_rel_le_1e-5=9,lam_rel_max=6.04e-01
+ORTH_STEPS,mode=2p:319,steps=54,est_le_1e-6=8,est_le_1e-5=8,est_max=9.25e-02,lam_rel_le_1e-6=9,lam_rel_le_1e-5=9,lam_rel_max=4.43e-01
+ORTH_STEPS,mode=2p:319,steps=62,est_le_1e-6=8,est_le_1e-5=8,est_max=7.31e-02,lam_rel_le_1e-6=9,lam_rel_le_1e-5=9,lam_rel_max=3.27e-01
+ORTH_STEPS,mode=2p:319,steps=70,est_le_1e-6=8,est_le_1e-5=9,est_max=5.16e-02,lam_rel_le_1e-6=11,lam_rel_le_1e-5=11,lam_rel_max=2.41e-01
+ORTH_STEPS,mode=2p:319,steps=78,est_le_1e-6=9,est_le_1e-5=9,est_max=4.81e-02,lam_rel_le_1e-6=12,lam_rel_le_1e-5=12,lam_rel_max=1.81e-01
+ORTH_STEPS,mode=2p:319,steps=86,est_le_1e-6=9,est_le_1e-5=11,est_max=3.44e-02,lam_rel_le_1e-6=12,lam_rel_le_1e-5=12,lam_rel_max=1.38e-01
+ORTH_STEPS,mode=2p:319,steps=94,est_le_1e-6=11,est_le_1e-5=12,est_max=3.73e-02,lam_rel_le_1e-6=12,lam_rel_le_1e-5=13,lam_rel_max=1.07e-01
+ORTH_STEPS,mode=2p:319,steps=102,est_le_1e-6=12,est_le_1e-5=12,est_max=2.52e-02,lam_rel_le_1e-6=13,lam_rel_le_1e-5=15,lam_rel_max=8.30e-02
+ORTH_STEPS,mode=2p:319,steps=110,est_le_1e-6=12,est_le_1e-5=12,est_max=3.18e-02,lam_rel_le_1e-6=15,lam_rel_le_1e-5=16,lam_rel_max=6.04e-02
+ORTH_STEPS,mode=2p:319,steps=118,est_le_1e-6=12,est_le_1e-5=13,est_max=2.16e-02,lam_rel_le_1e-6=16,lam_rel_le_1e-5=17,lam_rel_max=4.51e-02
+ORTH_STEPS,mode=2p:319,steps=126,est_le_1e-6=13,est_le_1e-5=15,est_max=1.56e-02,lam_rel_le_1e-6=17,lam_rel_le_1e-5=18,lam_rel_max=3.57e-02
+ORTH_STEPS,mode=2p:319,steps=134,est_le_1e-6=15,est_le_1e-5=17,est_max=1.69e-02,lam_rel_le_1e-6=20,lam_rel_le_1e-5=20,lam_rel_max=2.50e-02
+ORTH_STEPS,mode=2p:319,steps=142,est_le_1e-6=17,est_le_1e-5=17,est_max=1.31e-02,lam_rel_le_1e-6=20,lam_rel_le_1e-5=20,lam_rel_max=1.81e-02
+ORTH_STEPS,mode=2p:319,steps=150,est_le_1e-6=17,est_le_1e-5=20,est_max=2.01e-02,lam_rel_le_1e-6=20,lam_rel_le_1e-5=20,lam_rel_max=1.33e-02
+ORTH_STEPS,mode=2p:319,steps=158,est_le_1e-6=20,est_le_1e-5=20,est_max=1.48e-02,lam_rel_le_1e-6=20,lam_rel_le_1e-5=21,lam_rel_max=1.00e-02
+ORTH_STEPS,mode=2p:319,steps=166,est_le_1e-6=20,est_le_1e-5=20,est_max=7.37e-03,lam_rel_le_1e-6=21,lam_rel_le_1e-5=23,lam_rel_max=4.37e-03
+ORTH_STEPS,mode=2p:319,steps=174,est_le_1e-6=20,est_le_1e-5=20,est_max=3.21e-03,lam_rel_le_1e-6=24,lam_rel_le_1e-5=25,lam_rel_max=4.14e-03
+ORTH_STEPS,mode=2p:319,steps=182,est_le_1e-6=20,est_le_1e-5=22,est_max=8.34e-03,lam_rel_le_1e-6=25,lam_rel_le_1e-5=26,lam_rel_max=2.45e-03
+ORTH_STEPS,mode=2p:319,steps=190,est_le_1e-6=22,est_le_1e-5=25,est_max=2.46e-03,lam_rel_le_1e-6=26,lam_rel_le_1e-5=27,lam_rel_max=1.58e-03
+ORTH_STEPS,mode=2p:319,steps=198,est_le_1e-6=24,est_le_1e-5=25,est_max=6.90e-03,lam_rel_le_1e-6=27,lam_rel_le_1e-5=27,lam_rel_max=1.12e-03
+ORTH_STEPS,mode=2p:319,steps=206,est_le_1e-6=25,est_le_1e-5=26,est_max=3.14e-03,lam_rel_le_1e-6=27,lam_rel_le_1e-5=27,lam_rel_max=1.23e-04
+ORTH_STEPS,mode=2p:319,steps=214,est_le_1e-6=26,est_le_1e-5=27,est_max=6.65e-04,lam_rel_le_1e-6=27,lam_rel_le_1e-5=30,lam_rel_max=3.45e-06
+ORTH_STEPS,mode=2p:319,steps=222,est_le_1e-6=26,est_le_1e-5=27,est_max=1.07e-04,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.29e-07
+ORTH_STEPS,mode=2p:319,steps=230,est_le_1e-6=27,est_le_1e-5=28,est_max=1.21e-05,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.29e-07
+ORTH_STEPS,mode=2p:319,steps=238,est_le_1e-6=28,est_le_1e-5=30,est_max=1.79e-06,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.29e-07
+ORTH_STEPS,mode=2p:319,steps=246,est_le_1e-6=30,est_le_1e-5=30,est_max=1.91e-07,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.29e-07
+ORTH_STEPS,mode=2p:319,steps=254,est_le_1e-6=30,est_le_1e-5=30,est_max=2.51e-08,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.29e-07
+ORTH_STEPS,mode=2p:319,steps=262,est_le_1e-6=30,est_le_1e-5=30,est_max=2.19e-09,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.29e-07
+ORTH_STEPS,mode=2p:319,steps=270,est_le_1e-6=30,est_le_1e-5=30,est_max=1.56e-10,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.29e-07
+ORTH_STEPS,mode=2p:319,steps=278,est_le_1e-6=30,est_le_1e-5=30,est_max=8.09e-12,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.29e-07
+ORTH_STEPS,mode=2p:319,steps=286,est_le_1e-6=30,est_le_1e-5=30,est_max=4.80e-13,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.29e-07
+ORTH_STEPS,mode=2p:319,steps=294,est_le_1e-6=30,est_le_1e-5=30,est_max=3.32e-14,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.29e-07
+ORTH_STEPS,mode=2p:319,steps=302,est_le_1e-6=30,est_le_1e-5=30,est_max=1.65e-15,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.29e-07
+ORTH_STEPS,mode=2p:319,steps=310,est_le_1e-6=30,est_le_1e-5=30,est_max=6.24e-17,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.29e-07
+ORTH_STEPS,mode=2p:319,steps=318,est_le_1e-6=30,est_le_1e-5=30,est_max=6.75e-18,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.29e-07
+ORTH_STEPS,mode=2p:319,steps=319,est_le_1e-6=30,est_le_1e-5=30,est_max=1.14e-17,lam_rel_le_1e-6=30,lam_rel_le_1e-5=30,lam_rel_max=1.29e-07
+PCA_VERIFY,run=orth_2p:319,components=30,eigenvalue_checks=30,residual_checks=30,seconds=14.502122,residual_backend=fp64,fp64_residual_s=14.499480,device_residual_s=0.000000
+ORTH_RESULT,mode=2p:319,steps=319,max_lam_rel=1.29e-07,max_resid=3.15e-07,PASS (Ritz vectors = the wafer's basis x S on the host, float64; a mode's verdict is a measurement, not part of the job's)
+PCARES_TIME,per_iter_s=0.000147,iters=256,nf=30,steps_per_launch=8
+PCARES_TIME,per_iter_s=0.000148,iters=256,nf=30,steps_per_launch=1
+PROFSTEP,kind=op,nf=0,PROF=0,launch_total=98995,solve=0,pass1=0,pass2=0,projection=0,sum_of_parts=0,totals_of_3=98965;98945;98995
+PROFSTEP,kind=pca,nf=30,PROF=0,launch_total=110088,solve=101199,pass1=8425,pass2=8206,projection=1560,sum_of_parts=119390,totals_of_3=110121;109975;110088
+PROFSTEP,kind=lz,nf=8,PROF=0,launch_total=119641,solve=101241,pass1=13832,pass2=13212,projection=1610,sum_of_parts=129895,totals_of_3=119590;119682;119641
+PROFSTEP,kind=lz,nf=64,PROF=0,launch_total=121583,solve=101211,pass1=14248,pass2=13647,projection=3360,sum_of_parts=132466,totals_of_3=121594;121594;121583
+PROFSTEP,kind=lz,nf=304,PROF=0,launch_total=131938,solve=101259,pass1=15402,pass2=14288,projection=10870,sum_of_parts=141819,totals_of_3=131876;131863;131938
+PCA_OUTPUT,run=lz2:319:1e-06:32,samples=6404,components=30,bytes=820996,write_s=0.001513,sha256=4e637ca299559439663d02266265082e052875538c2e0e8e206d87cc639e0692,hash_s=0.000616,residual_backend=fp64
+RESULT_PCA_ALL,S=755,K=4348718,samples=6404,npc=30,runs=3,lanczos_runs=3,PASS
+    PCARES_STEPS,m=1,step,cycles_per_step (max over PEs; last launch of 1 steps):
+    RESULT_PCA_ALL,S=755,K=4348718,samples=6404,npc=30,runs=3,lanczos_runs=3,PASS

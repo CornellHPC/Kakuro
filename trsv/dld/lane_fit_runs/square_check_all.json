@@ -1,0 +1,522 @@
+{
+ "runs": [
+  {
+   "name": "chr21 f8 place",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/offq_place/dld_S755_chr21red8f_place/schedule.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr21red8f_place_20261126_013808.log",
+   "set": "fit",
+   "trim": 0
+  },
+  {
+   "name": "chr21 f128 place",
+   "A": "$DATA/chr21_red128_A.npz",
+   "cutoffs": "$DATA/chr21_red128_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/fill/dld_S755_chr21red128f_place/schedule.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr21red128f_place_20261126_013348.log",
+   "set": "fit",
+   "trim": 0
+  },
+  {
+   "name": "chr1 f8 place",
+   "A": "$DATA/chr1_red8_A.npz",
+   "cutoffs": "$DATA/chr1_red8_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/offq_place/dld_S755_chr1red8f_place/schedule.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr1red8f_place_20261126_012647.log",
+   "set": "fit",
+   "trim": 0
+  },
+  {
+   "name": "chr1 f32 place",
+   "A": "$DATA/chr1_red32_A.npz",
+   "cutoffs": "$DATA/chr1_red32_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/fill/dld_S755_chr1red32f_place/schedule.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr1red32f_place_20261126_011846.log",
+   "set": "fit",
+   "trim": 0
+  },
+  {
+   "name": "chr21 f8 tail 1024",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 114181,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr21 f8 tail 512",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 113417,
+   "chunk": 512,
+   "set": "test"
+  },
+  {
+   "name": "chr21 f8 tail 256",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 114690,
+   "chunk": 256,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 f8 center 1024",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "center:256:128:32",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 92455,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr21 f8 center 512",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "center:256:128:32",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 92161,
+   "chunk": 512,
+   "set": "test"
+  },
+  {
+   "name": "chr21 f8 center 256",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "center:256:128:32",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 92148,
+   "chunk": 256,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 f16 place",
+   "A": "$DATA/chr21_red16_A.npz",
+   "cutoffs": "$DATA/chr21_red16_cutoffs.npy",
+   "spec": "file:$SCHED/place_chr21red16f.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 57889,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr21 f32 place",
+   "A": "$DATA/chr21_red32_A.npz",
+   "cutoffs": "$DATA/chr21_red32_cutoffs.npy",
+   "spec": "file:$SCHED/place_chr21red32f.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 55410,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr21 f32 tail",
+   "A": "$DATA/chr21_red32_A.npz",
+   "cutoffs": "$DATA/chr21_red32_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 96190,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr21 f64 place",
+   "A": "$DATA/chr21_red64_A.npz",
+   "cutoffs": "$DATA/chr21_red64_cutoffs.npy",
+   "spec": "file:$SCHED/place_chr21red64f.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 56896,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr21 f128 tail",
+   "A": "$DATA/chr21_red128_A.npz",
+   "cutoffs": "$DATA/chr21_red128_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 84729,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr21 f32 c9 place",
+   "A": "$DATA/chr21_red32_c9_A.npz",
+   "cutoffs": "$DATA/chr21_red32_c9_cutoffs.npy",
+   "spec": "file:$SCHED/place_chr21red32c9n.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 51977,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr11 f8 tail",
+   "A": "$DATA/chr11_red8_A.npz",
+   "cutoffs": "$DATA/chr11_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 168317,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr11 f8 place",
+   "A": "$DATA/chr11_red8_A.npz",
+   "cutoffs": "$DATA/chr11_red8_cutoffs.npy",
+   "spec": "file:$SCHED/place_chr11red8f.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 122112,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr10 f8 tail",
+   "A": "$DATA/chr10_red8_A.npz",
+   "cutoffs": "$DATA/chr10_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 176989,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr10 f8 place",
+   "A": "$DATA/chr10_red8_A.npz",
+   "cutoffs": "$DATA/chr10_red8_cutoffs.npy",
+   "spec": "file:$SCHED/place_chr10red8f.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 131651,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr3 f8 tail",
+   "A": "$DATA/chr3_red8_A.npz",
+   "cutoffs": "$DATA/chr3_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 198868,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr3 f8 place",
+   "A": "$DATA/chr3_red8_A.npz",
+   "cutoffs": "$DATA/chr3_red8_cutoffs.npy",
+   "spec": "file:$SCHED/place_chr3red8f.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 161792,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr2 f8 tail",
+   "A": "$DATA/chr2_red8_A.npz",
+   "cutoffs": "$DATA/chr2_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 220163,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr2 f8 place",
+   "A": "$DATA/chr2_red8_A.npz",
+   "cutoffs": "$DATA/chr2_red8_cutoffs.npy",
+   "spec": "file:$SCHED/place_chr2red8f.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 183812,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr9 f8 tail",
+   "A": "$DATA/chr9_red8_A.npz",
+   "cutoffs": "$DATA/chr9_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 168104,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr9 f8 place",
+   "A": "$DATA/chr9_red8_A.npz",
+   "cutoffs": "$DATA/chr9_red8_cutoffs.npy",
+   "spec": "file:$SCHED/place_chr9red8fc.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 129711,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr8 f8 tail",
+   "A": "$DATA/chr8_red8_A.npz",
+   "cutoffs": "$DATA/chr8_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 174756,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr8 f8 place",
+   "A": "$DATA/chr8_red8_A.npz",
+   "cutoffs": "$DATA/chr8_red8_cutoffs.npy",
+   "spec": "file:$SCHED/place_chr8red8fc.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 129514,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr7 f8 tail",
+   "A": "$DATA/chr7_red8_A.npz",
+   "cutoffs": "$DATA/chr7_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 182516,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr7 f8 place",
+   "A": "$DATA/chr7_red8_A.npz",
+   "cutoffs": "$DATA/chr7_red8_cutoffs.npy",
+   "spec": "file:$SCHED/place_chr7red8fc.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 135775,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr6 f8 tail",
+   "A": "$DATA/chr6_red8_A.npz",
+   "cutoffs": "$DATA/chr6_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 187288,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr6 f8 place",
+   "A": "$DATA/chr6_red8_A.npz",
+   "cutoffs": "$DATA/chr6_red8_cutoffs.npy",
+   "spec": "file:$SCHED/place_chr6red8fc.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 145533,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr5 f8 tail",
+   "A": "$DATA/chr5_red8_A.npz",
+   "cutoffs": "$DATA/chr5_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 194280,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr5 f8 place",
+   "A": "$DATA/chr5_red8_A.npz",
+   "cutoffs": "$DATA/chr5_red8_cutoffs.npy",
+   "spec": "file:$SCHED/place_chr5red8fc.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 154278,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr4 f8 tail",
+   "A": "$DATA/chr4_red8_A.npz",
+   "cutoffs": "$DATA/chr4_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 201102,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr4 f8 place",
+   "A": "$DATA/chr4_red8_A.npz",
+   "cutoffs": "$DATA/chr4_red8_cutoffs.npy",
+   "spec": "file:$SCHED/place_chr4red8fc.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 161076,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr1 f8 tail",
+   "A": "$DATA/chr1_red8_A.npz",
+   "cutoffs": "$DATA/chr1_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 232456,
+   "chunk": 1024,
+   "set": "test"
+  }
+ ]
+}

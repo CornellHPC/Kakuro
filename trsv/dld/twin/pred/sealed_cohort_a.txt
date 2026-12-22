@@ -1,0 +1,5 @@
+PRED_LANE,coh700k_sq,consts=43.6449,3.5602,429.4761,3.5866,911.1802,0.0000,0.5186,chunk=1024,lane=113529,2026-12-15T18:27:29Z
+PRED_STEP,coh700k_mir,step=pca:30,E=12323,E400k=11647,max_x=2,smp_term=676
+PRED_STEP,coh700k_mir,step=lz:8,E=21085,E400k=20563,max_x=2,smp_term=522
+PRED_STEP,coh700k_mir,step=lz:64,E=24251,E400k=22659,max_x=2,smp_term=1592
+PRED_STEP,coh700k_mir,step=lz:120,E=27566,E400k=24952,max_x=2,smp_term=2614

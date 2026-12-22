@@ -1,0 +1,17 @@
+# sealed_gen_eb31605_c.txt, 2026-12-14T18:45Z: sealed_gen_eb31605_b.txt + ONE line, gn_lap300g.
+# gn_lap300g = gn_lap300 rebuilt with --go-start 65535 instead of 16384: the same matrix, schedule, CHUNK and plan,
+# so the SAME prediction (the gn_lap300 line of _b, committed 2026-12-14T08:34Z before any chip run, copied with the
+# name changed; nothing recomputed). Why: 3,180 rounds make the launch's set-up 61,517 cycles, past the 16,384 the
+# start wavelet waits, so the first run's start margin was 88 cycles (< 256) and the driver set status=FAIL
+# (outputs correct, max err 2.7e-7). KNOWN at the time of this copy: that run's 2,767,642 cycles (12 solves, all on
+# the wavelet: margin > 0 on every PE). The rerun is a check of the start, not a new blind prediction.
+PRED_GEN,gn_pf_tail,matrix=parabolic_fem,sched=tail,rows=525825,nnz=2100225,levels=7,rounds=7,chunk=1024,bytes_pe=14426,lane=34768,start=aligned,lane_hostlaunch=35704,lane_set=sdk210bo,P=15432.0,P1_path=6594.0,valued=1
+PRED_GEN,gn_pf_place,matrix=parabolic_fem,sched=place,rows=525825,nnz=2100225,levels=7,rounds=7,chunk=1024,bytes_pe=13722,lane=18724,start=aligned,lane_hostlaunch=20206,lane_set=sdk210bo,P=7478.0,P1_path=2877.0,valued=1
+PRED_GEN,gn_eco_mc,matrix=ecology2+mc,sched=tail,rows=999999,nnz=2997995,levels=2,rounds=2,chunk=1024,bytes_pe=19430,lane=21998,start=aligned,lane_hostlaunch=23359,lane_set=sdk210bo,P=15924.0,P1_path=1381.0,valued=1
+PRED_GEN,gn_apa_mc,matrix=apache2+mc,sched=tail,rows=715176,nnz=2766523,levels=3,rounds=3,chunk=1024,bytes_pe=18160,lane=21684,start=aligned,lane_hostlaunch=24486,lane_set=sdk210bo,P=14188.0,P1_path=2458.0,valued=1
+PRED_GEN,gn_thm_mc,matrix=thermal2+mc,sched=tail,rows=1228045,nnz=4904179,levels=7,rounds=7,chunk=1024,bytes_pe=12906,lane=34869,start=aligned,lane_hostlaunch=36520,lane_set=sdk210bo,P=13383.0,P1_path=6545.0,valued=1
+PRED_GEN,gn_g3_mc,matrix=G3_circuit+mc,sched=tail,rows=1585478,nnz=4623152,levels=4,rounds=4,chunk=1024,bytes_pe=13236,lane=27823,start=aligned,lane_hostlaunch=28615,lane_set=sdk210bo,P=11925.0,P1_path=4369.0,valued=1
+PRED_GEN,gn_thm_tail,matrix=thermal2,sched=tail,rows=1228045,nnz=4904179,levels=1239,rounds=317,chunk=512,bytes_pe=30332,lane=1356320,start=aligned,lane_hostlaunch=1359012,lane_set=sdk210bo,P=not_run,P1_path=161227.0,valued=1
+PRED_GEN,gn_apa_place,matrix=apache2,sched=place,rows=715176,nnz=2766523,levels=664,rounds=664,chunk=1024,bytes_pe=31810,lane=701196,start=aligned,lane_hostlaunch=703511,lane_set=sdk210bo,P=not_run,P1_path=9949.0,valued=1
+PRED_GEN,gn_lap300,matrix=lap2d_300,sched=cyclic,rows=90000,nnz=4451284,levels=3180,rounds=3180,chunk=1024,bytes_pe=27152,lane=3350954,start=aligned,lane_hostlaunch=3353130,lane_set=sdk210bo,P=621635.0,P1_path=98291.0,valued=1
+PRED_GEN,gn_lap300g,matrix=lap2d_300,sched=cyclic,rows=90000,nnz=4451284,levels=3180,rounds=3180,chunk=1024,bytes_pe=27152,lane=3350954,start=aligned,lane_hostlaunch=3353130,lane_set=sdk210bo,P=621635.0,P1_path=98291.0,valued=1

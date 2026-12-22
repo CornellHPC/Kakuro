@@ -1,0 +1,18 @@
+{
+  "fixture": "Neocortex 4 x 4 SDK 2.10.1 fabric simulator and FP64 CPU",
+  "seed": 2024,
+  "sha256": "d9f1564538777aa2984a49276e4556a55ac01af61e02cacde2814f9c5040940a",
+  "cpu_steps": 11,
+  "fabric_steps": 11,
+  "check_steps": 8,
+  "cpu_est": 0.0,
+  "fabric_est": 2.6e-13,
+  "cpu_validation": {
+    "samples": 12,
+    "components": 3,
+    "max_lam_rel": 5.551115123125783e-16,
+    "min_abs_cos": 0.9999999999999999,
+    "max_resid": 6.862757194039134e-16,
+    "max_gram_error": 8.881784197001252e-16
+  }
+}

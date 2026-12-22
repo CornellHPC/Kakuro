@@ -1,0 +1,62 @@
+{
+ "note": "General factors: ONE right-hand side on every side (2026-12-15). The wafer run (run_dld_test.py) received wafer_f32 = float32 default_rng(1) U(0,1) x a sign per row, in level order, on the prescaled system (I - N) y = wafer_f32. The CPU / GPU baselines (trsv/dld/studies/general/base_pm.py, cpu.py, --rhs wafer) solve L x = b in L original order with b[perm] = d * wafer_f32 (float64; rhs_f64_sha256 = SHA-256 of its little-endian bytes); x[perm] = y. Recipe: gen_lib.wafer_rhs. Checked by matched_rhs.py (factor files = gen_factor_files.json, wafer_f32 = the run b x1 digest in input_digests.tsv, solve equivalence). Float32 CPU / GPU runs cast b: one rounding from the wafer input.",
+ "recipe": "trsv/dld/studies/general/gen_lib.py wafer_rhs",
+ "factors": {
+  "lap2d_300": {
+   "rows": 90000,
+   "rhs_f64_sha256": "4cf70f27f2407ee86bddaeddd94ea3999df1db70ae47e611dce98b23aba70b80",
+   "wafer_f32_sha256": "8bc06091320a250c5b83978b262315c3ad7d1e18f75cc90eaa5335f3ccdb0be4",
+   "solve_rel_vs_wafer_system": 2.618251765940165e-15,
+   "checks_ok": true
+  },
+  "apache2": {
+   "rows": 715176,
+   "rhs_f64_sha256": "7d884ac0a350a6fdf36e1169f017b38c3cb459c02182006b1c50a64a408bf116",
+   "wafer_f32_sha256": "3f9dc5c301124b530ffc63ac41e47e673133226ebc0e84f777a833fe82054b5e",
+   "solve_rel_vs_wafer_system": 4.609502440078808e-16,
+   "checks_ok": true
+  },
+  "apache2+mc": {
+   "rows": 715176,
+   "rhs_f64_sha256": "06eddd25a26e3d7af4e089c4d433ef198676a99bd8c7ab8ec581f6e3e65ddc1a",
+   "wafer_f32_sha256": "3f9dc5c301124b530ffc63ac41e47e673133226ebc0e84f777a833fe82054b5e",
+   "solve_rel_vs_wafer_system": 3.5646806460138627e-16,
+   "checks_ok": true
+  },
+  "parabolic_fem": {
+   "rows": 525825,
+   "rhs_f64_sha256": "a9270b90be94cd6aafd797cb7d1451b91dbc7f402ee36182589c049a1a7891b4",
+   "wafer_f32_sha256": "6dcb0cb7f4b18719a360dc45c0415b933e075456e082d2f5999d382e8c9036e5",
+   "solve_rel_vs_wafer_system": 3.1609509232195744e-16,
+   "checks_ok": true
+  },
+  "ecology2+mc": {
+   "rows": 999999,
+   "rhs_f64_sha256": "bc28ce663d35521ee62ff692856ef20f7cdc457a7fbc091153c83d1b34ebdbf5",
+   "wafer_f32_sha256": "09f9e3ab147cd0dd287dba6f2de631ebf543dcece8d6161d9170defcb39c5267",
+   "solve_rel_vs_wafer_system": 4.3341908428825145e-16,
+   "checks_ok": true
+  },
+  "thermal2": {
+   "rows": 1228045,
+   "rhs_f64_sha256": "7aeba0ea69e7dde9089dbd744257bd864b7c1186847636b83ac5df5362b383fd",
+   "wafer_f32_sha256": "695f56560d713cfc4c1561ce24fc12d890f82d00c6338d5b8ff71b31add8756d",
+   "solve_rel_vs_wafer_system": 2.8415346808609265e-16,
+   "checks_ok": true
+  },
+  "thermal2+mc": {
+   "rows": 1228045,
+   "rhs_f64_sha256": "32a289ecc244e1a009f1e5c2aded5bf5f49e57790f2657b0eccd8103a21fe947",
+   "wafer_f32_sha256": "695f56560d713cfc4c1561ce24fc12d890f82d00c6338d5b8ff71b31add8756d",
+   "solve_rel_vs_wafer_system": 3.6134075585185335e-16,
+   "checks_ok": true
+  },
+  "G3_circuit+mc": {
+   "rows": 1585478,
+   "rhs_f64_sha256": "a1b3a4640bd4dfae5f34bcb456e7cd1af91cd691578937208447ab90a2397930",
+   "wafer_f32_sha256": "f8f23fb980c9aaa99dc09e19d9d1e69e05c66e970a0ec0c00f3591e9e197ea3c",
+   "solve_rel_vs_wafer_system": 3.042247820510368e-16,
+   "checks_ok": true
+  }
+ }
+}

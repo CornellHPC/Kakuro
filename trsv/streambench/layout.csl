@@ -1,0 +1,62 @@
+// layout.csl — streambench: memcpy STREAMING vs COPY mode at the same ROI and bytes.
+//
+// W x H PEs, each with buf[N] u32. Copy mode reads/writes `buf` directly. Streaming mode: a PE in the
+// armed region of interest posts an async receive of L wavelets on the H2D stream color into buf, then
+// (mode 0, echo) streams the same L words back on the D2H color, (mode 1, ack) streams buf[0] back, or
+// (mode 2, push) streams L words out whenever push() is launched. See pe_program.csl and run_sb.py.
+//
+// SDK forms: 2.10 `<memcpy/get_params>` takes the stream color IDs (i16); 1.4.0 takes the colors.
+// MEMCPY_IDS selects the form at compile time (compile_sb.py: 1 for appliance builds, 0 for local cslc).
+// The PE program only sees the two colors, so it is the same for both SDKs.
+
+param W: i16;
+param H: i16;
+param N: u16;
+param MEMCPY_IDS: i16;
+param MEMCPYH2D_DATA_1_ID: i16;
+param MEMCPYD2H_DATA_1_ID: i16;
+
+const h2d_color: color = @get_color(MEMCPYH2D_DATA_1_ID);
+const d2h_color: color = @get_color(MEMCPYD2H_DATA_1_ID);
+
+const memcpy = @import_module("<memcpy/get_params>", if (MEMCPY_IDS == 1) .{
+  .width = W,
+  .height = H,
+  .MEMCPYH2D_1 = MEMCPYH2D_DATA_1_ID,
+  .MEMCPYD2H_1 = MEMCPYD2H_DATA_1_ID,
+} else .{
+  .width = W,
+  .height = H,
+  .MEMCPYH2D_1 = h2d_color,
+  .MEMCPYD2H_1 = d2h_color,
+});
+
+layout {
+  @set_rectangle(W, H);
+  for (@range(i16, W)) |px| {
+    for (@range(i16, H)) |py| {
+      @set_tile_code(px, py, "pe_program.csl", .{
+        .memcpy_params = memcpy.get_params(px),
+        .N = N,
+        .h2d_color = h2d_color,
+        .d2h_color = d2h_color,
+      });
+    }
+  }
+  @export_name("buf",  [*]u32, true);
+  @export_name("buf2", [*]u32, true);
+  @export_name("cfg",  [*]u32, true);
+  @export_name("stat", [*]u32, true);
+  @export_name("arm",   fn()void);
+  @export_name("push",  fn()void);
+  @export_name("touch", fn()void);
+  @export_name("sync",  fn()void);
+  @export_name("ox0",   [*]u32, true);
+  @export_name("ox1",   [*]u32, true);
+  @export_name("oy0",   [*]u32, true);
+  @export_name("oy1",   [*]u32, true);
+  @export_name("ostat", [*]u32, true);
+  @export_name("ovset",   fn()void);
+  @export_name("ovgo",    fn(u16)void);
+  @export_name("ovdrain", fn()void);
+}

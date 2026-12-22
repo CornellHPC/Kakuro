@@ -1,0 +1,2314 @@
+// pe_program.csl — per-PE program of the DLD sparse triangular solve (trsv/dld/; docs/design/solver.md).
+//
+//   x = (I - N)^{-1} b~ ; PE(px, py) holds N[i, j] with pi(j) = px, pi(i) = py (dld_plan.py).
+//
+// Two independent threads per PE, both driven by local tasks (no barrier, no polling):
+//   column thread  receive the next chunk of class px from the column multicast into buf2 (async),
+//                  then apply it: z[slot] += (val *) x[pos] for my nonzeros sourced in that chunk,
+//                  store the x values homed here; repeat. It never waits on the row thread.
+//   row thread     pieces of class py in order, as a 3-step pipeline over two row buffers
+//                  (piece p in buf[p % 2]):
+//                    pack p   once need[p] column chunks are applied and piece p-2 is finished
+//                             (zero, scatter my slots, add the b~ homed here)
+//                    stage 1  leader: buf += segment in (C0/C1);  diagonal: buf += west half (L)
+//                    stage 2  member: out = buf + segment in;  leader: out = buf + leader-chain in;
+//                             diagonal: buf += east half, then local solve of the piece's intra-class
+//                             edges, multicast down column py (BC), apply
+//                  Packing p+1 overlaps stage 2 of p; stage 1 of p+1 overlaps stage 2 of p (different
+//                  queues), so a leader or the diagonal streams each piece once per stage instead of
+//                  twice in sequence (revision 2; revision 1 in r1/ did pack -> stages -> next piece).
+//   Every wait is on an earlier piece or on the same piece at a neighbour, and each color carries its
+//   pieces in order, so there is no deadlock (docs/design/solver.md §3).
+// Async op sites (each holds a DSR): stage-1 acc, stage-2 send-add / send-mov / acc, multicast, receive.
+// Microthreads = queue ids: stage 1 2-5, stage 2 2-5 (never the same queue as stage 1 on one PE),
+// multicast / receive 6.
+
+param memcpy_params;
+param S: i16;
+param G: u16;
+param CHUNK: u16;
+param R: u16;            // ceil(CHUNK / S): homed b~ / x values per chunk
+param NR: u16;           // rounds
+param MAX_NNZ: u16;
+param MAX_SLOTS: u16;
+param MAX_CH: u16;
+param MAX_X: u16;        // x_local words per PE: R per chunk of the first XC chunks
+param MAX_Y: u16;        // output rows homed on one PE (max)
+param XC: u16;           // chunks that can carry a nonzero b~ (GRG: the sample rows of round 0)
+param MAX_LOC: u16;
+param VALUED: u16;       // 1: f32 values (FMA); 0: binary N (adds only)
+param MAX_TS: u16;       // per-round time stamps recorded
+param PROF: u16;         // per-PE event log entries (0 = compiled out; run_dld_test.py --prof, prof_dld.py)
+param PROFW: u16 = 2;    // words per event-log entry: 2, or 1 = compact (see prof_buf)
+param COMBINE: u16;      // 1: a PE with two input streams takes them concurrently through a FIFO (see issue_combine)
+param COLBUF: u16;       // 2: second column receive buffer, the next receive starts before the apply of the last one
+param AUTOZERO: u16;     // 1: a stage-2 send clears the buffer as it streams (.zero on the fabric output), pack skips zeroing
+param XTAB: u16;         // 1: b~ homes from the x_pos / x_seg tables (balanced, dld_plan x_homes); 0: strided r3 homes
+param TRIM: u16;         // 1: role and piece counts once (dld_init, or the first solve), nothing cleared at the start of a solve
+param ALIGN: u16;        // aligned start: 1/16 cycles of wait per PE row (see align_arm)
+param ALIGNX: u16;       // aligned start: 1/16 cycles of wait per PE column counted from the east edge
+param IO16: u16;         // bit 0: outputs leave as f16 (y_half); bit 1: b~ arrives as f16 (x_half)
+param RP16: u16;         // 1: red_pos is a 16-bit table (a position in a piece is below CHUNK): 2 B less per slot
+// Byte offsets (Cerebras' suggestion; the only form): one word per nonzero, nz_slot[k] =
+// slot*4 | (pos*4) << 16 (the bits of a u32 in the i32 array); loc_pair and red_pos hold byte offsets too, and the
+// @map callbacks index [*]u8 views: no index shifts in the loop, SDK 2.10 2 cycles less per element for the two-index
+// maps (apply 17 -> 15, valued 19 -> 17, local solve and mirror gather the same), 1 less for the pack / unpack
+// (11 -> 10, 8 -> 7); mapbench, experiments/sdk_map_codegen. Every offset is below 65536 (an array of 48 KB).
+// PT16 = 1: the index tables (per piece: nz_seg, nz_vseg, red_seg, len_row, len_col, need, need_d,
+// loc_seg, x_seg, y_seg; per round: q_row, q_col; per home: x_pos, y_pos) are u16 (every value is below 2^16: a PE
+// holds at most 49,152 bytes), written with a 16-bit memcpy: 2 B less per entry. 0: i32 (the kernel as before).
+param PT16: u16;
+param NB: u16;           // right-hand sides per launch of dld_batch (1: dld_solve only). See dld_batch
+param MAX_VNZ: u16;      // VALUED = 2: non-unit nonzeros per PE (max); else 1
+param NPC: u16;          // PCA on the wafer (dld_pca, pca_project, pca_store): principal components kept here for the
+                         // deflation; 0 = no PCA code (the kernel as before)
+// Role-specific queue binding (QROLE = 1, for the single-storage fused solve): each PE binds only the
+// colors of its own role, so the five colors of the row reduce + column multicast take 3 input / 3 output queues
+// (2-4) and queues 5-7 are free for a second, perpendicular set. The layout passes, per PE:
+//   UPAR  the receive parity of the row reduce: east side (px < py) px % 2, west side (px + 1) % 2, diagonal py % 2
+//   QDIAG 1 on the diagonal (it receives the two halves L[py % 2] (west) and L[(py + 1) % 2] (east))
+//   DPAR  the receive parity of the perpendicular set (column reduce, the transpose of the row reduce: E <-> S,
+//         W <-> N): py % 2 above the diagonal (py < px, sends SOUTH), (py + 1) % 2 below, diagonal px % 2
+// QROLE = 0: every PE binds all five colors to queues 2-6 (the kernel as before; one program per memcpy column).
+param QROLE: u16;
+param UPAR: u16;
+param DPAR: u16;
+param QDIAG: u16;
+// MIRROR = 1: the fused operator G D G^T with the graph stored once. The tables are UP's (dld_plan
+// mirror=True); after its UP solve a PE runs DOWN = the transposed dataflow on the same tables, over the
+// perpendicular routes (layout.csl, colors 5-9, queues 5-7): every chunk backwards; pack = the coupling D y (stored by
+// UP's apply at the y homes) + the gather pk[pos] += (val *) w[slot] over the same nonzero run; reduce down PE column
+// px into PE(px, px); transposed local solve; multicast along PE row py; unpack w[slot] = buf[red_pos] into z and
+// the outputs at the x homes into w_out. dld_mirror.py is the host emulator. Needs QROLE = 1, XTAB, TRIM.
+param MIRROR: u16;
+param MVAL: u16;         // MIRROR: 1 = the coupling D is not 1 (m_val, D at the y homes)
+param YDST: u16 = 0;     // 1: output yk goes to slot y_dst[yk] of y_local (same homes with several words per PE)
+param GOSTART: u16 = 0;  // > 0: the solve starts on a wavelet from PE (0, S - 1), sent this many cycles after that
+                         // PE's launch, not on the host's launch itself (see go_arm)
+param FIFOPAD: u16 = 0;  // 1: every solve leaves the COMBINE FIFO's pointers where it found them (fifo_pad, at the end
+                         // of the solve, after the end stamp). 0: the same code and data as before.
+param MAP2: u16 = 0;     // 1 (binary N, no MIRROR): the apply takes two nonzeros per @map callback. The host lays every
+                         // apply segment of nz_slot out in pairs (words 2k, 2k + 1: two different slots, an even
+                         // count; a pad is a nonzero onto the spare accumulator z[MAX_SLOTS - 1], which is cleared
+                         // with the others and never packed): dld_plan._map2_tables. 0: one nonzero per callback.
+
+const sys_mod    = @import_module("<memcpy/memcpy>", memcpy_params);
+const layout_mod = @import_module("<layout>");
+const timestamp  = @import_module("<time>");
+const math       = @import_module("<math>");
+
+const VAL: bool = VALUED != 0;
+// VALUED = 2: most nonzeros are 1. Each column-chunk segment has its unit nonzeros first and the
+// others last; nz_val holds the values of those tails only, nz_vseg[c]..nz_vseg[c + 1] = chunk c's.
+const VALP: bool = VALUED == 2;
+const NV: u16 = if (VALUED == 1) MAX_NNZ else (if (VALUED == 2) MAX_VNZ else 1);
+const NVS: u16 = if (VALUED == 2) MAX_CH + 1 else 1;
+const NLV: u16 = if (VALUED != 0) MAX_LOC else 1;
+const SU: u16 = @as(u16, S);
+
+const C0: color = @get_color(0);
+const C1: color = @get_color(1);
+const L0: color = @get_color(2);
+const L1: color = @get_color(3);
+const BC: color = @get_color(4);
+
+const QR: bool = QROLE != 0;
+const MR: bool = MIRROR != 0;
+const MV: bool = MIRROR != 0 and MVAL != 0;
+const C0_oq: output_queue = @get_output_queue(2);
+const C1_oq: output_queue = @get_output_queue(3);
+const L0_oq: output_queue = @get_output_queue(4);
+const L1_oq: output_queue = @get_output_queue(5);
+const BC_oq: output_queue = @get_output_queue(if (QR) 4 else 6);
+const C0_iq: input_queue  = @get_input_queue(2);
+const C1_iq: input_queue  = @get_input_queue(3);
+const L0_iq: input_queue  = @get_input_queue(4);
+const L1_iq: input_queue  = @get_input_queue(5);
+const BC_iq: input_queue  = @get_input_queue(if (QR) 4 else 6);
+// QROLE = 1: rxC_iq = segment-chain in (diagonal: west half), rxL_iq = leader-chain in (diagonal: east half),
+// txC_oq / txL_oq = segment / leader chain out; BC on queue 4; the perpendicular set on 5-7 (bound, no routes yet)
+const rxC_iq: input_queue  = @get_input_queue(2);
+const rxL_iq: input_queue  = @get_input_queue(3);
+const txC_oq: output_queue = @get_output_queue(2);
+const txL_oq: output_queue = @get_output_queue(3);
+fn cpar_c(k: u16) color { return if (k == 0) C0 else C1; }
+fn lpar_c(k: u16) color { return if (k == 0) L0 else L1; }
+const RXC_COL: color = if (QDIAG != 0) lpar_c(UPAR) else cpar_c(UPAR);
+const RXL_COL: color = if (QDIAG != 0) lpar_c(1 - UPAR) else lpar_c(UPAR);
+const TXC_COL: color = cpar_c(1 - UPAR);
+const TXL_COL: color = lpar_c(1 - UPAR);
+const DC0: color = @get_color(5);
+const DC1: color = @get_color(6);
+const DL0: color = @get_color(7);
+const DL1: color = @get_color(8);
+const DBC: color = @get_color(9);
+fn dcpar_c(k: u16) color { return if (k == 0) DC0 else DC1; }
+fn dlpar_c(k: u16) color { return if (k == 0) DL0 else DL1; }
+const D_RXC_COL: color = if (QDIAG != 0) dlpar_c(DPAR) else dcpar_c(DPAR);
+const D_RXL_COL: color = if (QDIAG != 0) dlpar_c(1 - DPAR) else dlpar_c(DPAR);
+const D_TXC_COL: color = dcpar_c(1 - DPAR);
+const D_TXL_COL: color = dlpar_c(1 - DPAR);
+const drxC_iq: input_queue  = @get_input_queue(5);
+const drxL_iq: input_queue  = @get_input_queue(6);
+const dbc_iq:  input_queue  = @get_input_queue(7);
+const dtxC_oq: output_queue = @get_output_queue(5);
+const dtxL_oq: output_queue = @get_output_queue(6);
+const dbc_oq:  output_queue = @get_output_queue(7);
+
+// local tasks (memcpy owns 27, 28, 30)
+// GOSTART: the start wavelet (queue 7 is free without MIRROR) and the two stamps it adds after the round stamps
+const GO_ON: bool = GOSTART != 0;
+const GO: color = @get_color(10);
+const GO_oq: output_queue = @get_output_queue(7);
+const GO_iq: input_queue  = @get_input_queue(7);
+const go_id: data_task_id = @get_data_task_id(GO_iq);
+const GO_SLOT: u16 = 2 + MAX_TS;                     // armed; GO_SLOT + 1: the wavelet's arrival
+const GO_TS: u16 = if (GO_ON) 2 else 0;
+
+const progress_id: local_task_id = @get_local_task_id(9);
+const s2_done_id:  local_task_id = @get_local_task_id(10);
+const s1_done_id:  local_task_id = @get_local_task_id(13);
+const col_done_id: local_task_id = @get_local_task_id(11);
+const bc_done_id:  local_task_id = @get_local_task_id(12);
+
+// ---------------- host-written tables ----------------
+const PT: type = if (PT16 != 0) u16 else i32;              // the index tables (see PT16)
+var nz_slot:  [MAX_NNZ]i32;
+var nz_val:   [NV]f32;
+var nz_seg:   [MAX_CH + 1]PT;
+var nz_vseg:  [NVS]PT;
+const RPN32: u16 = if (RP16 == 1) 1 else MAX_SLOTS;      // the table that is not in use keeps one element
+const RPN16: u16 = if (RP16 == 1) MAX_SLOTS else 1;
+var red_pos:   [RPN32]i32;
+var red_pos16: [RPN16]u16;    // RP16 = 1: the host writes it with a 16-bit memcpy
+var red_seg:  [MAX_CH + 1]PT;
+var len_row:  [MAX_CH]PT;
+var len_col:  [MAX_CH]PT;
+var need:     [MAX_CH]PT;
+var q_row:    [NR]PT;
+var q_col:    [NR]PT;
+var loc_pair: [MAX_LOC]u32;
+var loc_val:  [NLV]f32;
+var loc_seg:  [MAX_CH + 1]PT;
+// Batched launch: x_local holds NB right-hand sides one after the other and y_local the NB results;
+// dld_solve uses the first of each. xoff / yoff select the one in progress.
+const BATCH: bool = NB > 1;
+const XB_LEN: u16 = NB * MAX_X;
+// MIRROR: y_local holds UP's coupling values (internal, one set; DOWN reads them in place), the NB results are in
+// w_out: its batch blocks follow x_local's
+const YB_LEN: u16 = if (MIRROR != 0) MAX_Y else NB * MAX_Y;
+var x_local:  [XB_LEN]f32;
+const XPN: u16 = if (XTAB == 1) MAX_X else 1;
+const XSN: u16 = if (XTAB == 1) MAX_CH + 1 else 1;
+var x_pos:    [XPN]PT;    // XTAB = 1: position in the piece of each homed b~ value (x_local order)
+var x_seg:    [XSN]PT;    // XTAB = 1: x_seg[c]..x_seg[c + 1] = the homed b~ values of row chunk c
+var y_pos:    [MAX_Y]PT;
+const YDN: u16 = if (YDST != 0) MAX_Y else 1;
+var y_dst:    [YDN]PT;     // YDST: the y_local slot of output yk (the slot of the same sample's input in x_local)
+var y_seg:    [MAX_CH + 1]PT;
+const NDN: u16 = if (MIRROR != 0) MAX_CH else 1;
+const NMV: u16 = if (MIRROR != 0 and MVAL != 0) MAX_Y else 1;
+var need_d:   [NDN]PT;    // MIRROR: column chunk c is gathered once row chunk need_d[c] has arrived (MAX_CH: none)
+var m_val:    [NMV]f32;    // MIRROR, MVAL: D at the y homes (the coupling D y)
+// ---------------- outputs ----------------
+var y_local:  [YB_LEN]f32;
+const WO_LEN: u16 = if (MIRROR != 0) XB_LEN else 1;
+var w_out = @zeros([WO_LEN]f32);   // MIRROR: DOWN's outputs at the x homes (word k = the sample of x_local word k)
+// IO16: half-precision copies for the host link, two values per 32-bit word of a transfer. Bit 0: the
+// outputs leave as f16 (y_half, written from y_local when this PE has finished the solve); bit 1: b~ arrives as f16
+// (x_half, expanded into x_local when the solve starts). The solve itself is unchanged, in f32.
+const YH_ON: bool = (IO16 & 1) != 0;
+const XH_ON: bool = (IO16 & 2) != 0;
+const YH_N: u16 = if ((IO16 & 1) != 0) MAX_Y else 1;                  // values converted
+const XH_N: u16 = if ((IO16 & 2) != 0) MAX_X else 1;
+const YH_LEN: u16 = 2 * ((YH_N + 1) / 2);                            // whole 32-bit words
+const XH_LEN: u16 = 2 * ((XH_N + 1) / 2);
+var y_half = @zeros([YH_LEN]f16);
+// the last word of y_half by itself: what the second read of --y-tail copies. It is a copy and not a pointer into
+// y_half: with the pointer (&y_half[YH_LEN - 2]) a small case with queued solves ended the SDK 2.10.1 simulator in
+// every run, and with the copy it runs through. The pointer was not wrong: the SDK 1.4.0 simulator
+// and the wafer were correct with it. Two scalar moves per solve.
+var yh_last = @zeros([2]f16);
+var x_half = @zeros([XH_LEN]f16);
+// Packed outputs: fewer bits per value on the link than f32, more than f16. The top bits of each f32
+// (sign, exponent, leading mantissa bits) are kept and the low ones dropped; the host puts the midpoint back.
+//   IO16 bit 2 (4), "y24": pairs (a, b) -> 3 half-words  [hi a][(lo a & 0xff00) | (hi b >> 8)][(hi b << 8) | (lo b >> 8)]
+//                          24 bits per value, relative error 2^-16; 3 words for 4 values.
+//   IO16 bit 3 (8), "y21": triples (a, b, c) -> 4 half-words  [hi a][hi b][hi c][5 + 5 + 5 bits of the lo halves]
+//                          21 bits per value, relative error 2^-13; 2 words for 3 values.
+// An f32 lies in memory as (lo, hi) half-words. y_pack is written when this PE has finished the solve.
+const YP_G: u16 = if ((IO16 & 4) != 0) 2 else (if ((IO16 & 8) != 0) 3 else 0);    // values per group (0: off)
+const YP_ON: bool = YP_G != 0;
+const YP_GROUPS: u16 = if (YP_ON) (MAX_Y + YP_G - 1) / YP_G else 1;               // groups, the last one maybe partial
+const YP_FULL: u16 = if (YP_ON) MAX_Y / YP_G else 0;                              // full groups
+const YP_REST: u16 = if (YP_ON) MAX_Y - YP_FULL * YP_G else 0;                    // values in the partial group
+const YP_LEN: u16 = if (YP_ON) 2 * (((YP_G + 1) * YP_GROUPS + 1) / 2) else 2;     // half-words: whole 32-bit words
+var y_pack = @zeros([YP_LEN]u16);
+var time_buf = @zeros([3 * (2 + MAX_TS + GO_TS)]u32);
+// PROFW = 2: (id << 12 | piece, TSC low 32 bits) per event. PROFW = 1 (for builds with little free
+// memory): word 0 = the TSC's low 32 bits at the log's reset, then one word per event,
+// id << 28 | (piece & 0xFF) << 20 | TSC low 20 bits (the host unwraps: events of one PE are in order and less than
+// 2^20 cycles apart; prof_cp.expand_compact).
+// One more entry at the end is the spare slot of the events outside the window (prof_window).
+const PROF_WORDS: u16 = if (PROF > 0) (if (PROFW == 1) PROF + 2 else 2 * PROF + 2) else 1;
+var prof_buf = @zeros([PROF_WORDS]u32);
+// ---------------- device-only ----------------
+var z    = @zeros([MAX_SLOTS]f32);
+var buf0 = @zeros([CHUNK]f32);     // row pieces, even
+var buf1 = @zeros([CHUNK]f32);     // row pieces, odd
+var buf2: [CHUNK]f32;     // column receive (non-diagonal PEs)
+const COL2: u16 = if (COLBUF > 1) CHUNK else 1;
+var buf3: [COL2]f32;      // second column receive buffer (COLBUF = 2)
+var fifo_mem = @zeros([32]f32);
+const fifo = @allocate_fifo(fifo_mem);   // COMBINE: the (own + first stream) sum on its way into the second op
+// FIFOPAD. The FIFO's read and write pointers go round its 32 words and are NOT reset between solves:
+// a PE that pushes T words per solve starts solve k with them at k * T mod 32, and where the pointers wrap inside a
+// piece moves the cycle on which the two combining ops and the PE's task code meet. On the CS-3 the solves of one
+// build differ for it (event logs: leaders with T = 0 mod 32 repeat from solve to solve, T = 16 mod 32
+// every second solve; sequences ABAB..., ABCDABCD... over 13 solves). With FIFOPAD a PE counts the words
+// it pushes (fp_cnt, modulo 32) and at the end of the solve pushes and pops the rest of a multiple of 32, in
+// synchronous ops of at most 16 words, so every solve starts with the pointers where the first solve had them.
+const FP_ON: bool = FIFOPAD != 0;
+var fp_cnt: u16 = 0;
+var fp_buf = @zeros([16]f32);
+const fp_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{16} -> fp_buf[i] });
+fn fifo_pad() void {
+  var n: u16 = (32 - fp_cnt) & 31;
+  fp_cnt = 0;
+  while (n > 0) {
+    const m: u16 = if (n > 16) 16 else n;
+    const d = @set_dsd_length(fp_dsd, m);
+    @fmovs(fifo, d);
+    @fmovs(d, fifo);
+    n -= m;
+  }
+}
+
+var nz_slot_ptr:  [*]i32 = &nz_slot;
+var nz_val_ptr:   [*]f32 = &nz_val;
+var nz_seg_ptr:   [*]PT = &nz_seg;
+var nz_vseg_ptr:  [*]PT = &nz_vseg;
+var red_pos_ptr:  [*]i32 = &red_pos;
+var red_pos16_ptr: [*]u16 = &red_pos16;
+var red_seg_ptr:  [*]PT = &red_seg;
+var len_row_ptr:  [*]PT = &len_row;
+var len_col_ptr:  [*]PT = &len_col;
+var need_ptr:     [*]PT = &need;
+var q_row_ptr:    [*]PT = &q_row;
+var q_col_ptr:    [*]PT = &q_col;
+var loc_pair_ptr: [*]u32 = &loc_pair;
+var loc_val_ptr:  [*]f32 = &loc_val;
+var loc_seg_ptr:  [*]PT = &loc_seg;
+var x_local_ptr:  [*]f32 = &x_local;
+var x_pos_ptr:    [*]PT = &x_pos;
+var x_seg_ptr:    [*]PT = &x_seg;
+var y_pos_ptr:    [*]PT = &y_pos;
+var y_dst_ptr:    [*]PT = &y_dst;
+var y_seg_ptr:    [*]PT = &y_seg;
+var need_d_ptr:   [*]PT = &need_d;
+var m_val_ptr:    [*]f32 = &m_val;
+var w_out_ptr:    [*]f32 = &w_out;
+var y_local_ptr:  [*]f32 = &y_local;
+var y_half_ptr:   [*]f16 = &y_half;
+var y_pack_ptr:   [*]u16 = &y_pack;
+var y_src16:      [*]u16 = &y_pack;      // y_local as half-words (set in init_once)
+// the last word of the outputs by itself (--y-tail: a second, narrower D2H reads it from the PE columns that use
+// it). Set in init_once: a pointer cast at compile time is not supported.
+var y_tail_ptr:   [*]f32 = &y_local;
+var yh_tail_ptr:  [*]f16 = &y_half;
+var x_half_ptr:   [*]f16 = &x_half;
+var time_buf_ptr: [*]u32 = &time_buf;
+var prof_buf_ptr: [*]u32 = &prof_buf;
+var z_ptr:        [*]f32 = &z;
+var buf0_ptr:     [*]f32 = &buf0;
+var buf1_ptr:     [*]f32 = &buf1;
+var buf2_ptr:     [*]f32 = &buf2;
+var buf3_ptr:     [*]f32 = &buf3;
+
+// ---------------- DSDs ----------------
+const z_dsd        = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{MAX_SLOTS} -> z[k] });
+const yh_src_dsd   = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{YH_N} -> y_local[k] });
+const yh_dst_dsd   = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{YH_N} -> y_half[k] });
+const xh_src_dsd   = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{XH_N} -> x_half[k] });
+const xh_dst_dsd   = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{XH_N} -> x_local[k] });
+const buf0_dsd     = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{CHUNK} -> buf0[k] });
+const buf1_dsd     = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{CHUNK} -> buf1[k] });
+const buf2_dsd     = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{CHUNK} -> buf2[k] });
+const buf3_dsd     = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{COL2} -> buf3[k] });
+const nz_slot_dsd  = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{MAX_NNZ} -> nz_slot[k] });
+// MAP2: every second table word. The even words of a segment start at its offset s0, the odd ones at s0 + 1 (the
+// same DSD moved by one element); MAX_NNZ is even there.
+const NZ2: u16 = if (MAP2 != 0) MAX_NNZ / 2 else 1;
+const nz_slot2_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{NZ2} -> nz_slot[2 * k] });
+const nz_val_dsd   = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{NV} -> nz_val[k] });
+const red_pos_dsd  = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{RPN32} -> red_pos[k] });
+const red_pos16_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{RPN16} -> red_pos16[k] });
+const loc_pair_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{MAX_LOC} -> loc_pair[k] });
+const loc_val_dsd  = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{NLV} -> loc_val[k] });
+// homed b~ / x positions are px, px+S, ... (short scalar loops: a memory DSD stride is an i8)
+
+const out_C0 = @get_dsd(fabout_dsd, .{ .fabric_color = C0, .extent = CHUNK, .output_queue = C0_oq });
+const out_C1 = @get_dsd(fabout_dsd, .{ .fabric_color = C1, .extent = CHUNK, .output_queue = C1_oq });
+const out_L0 = @get_dsd(fabout_dsd, .{ .fabric_color = L0, .extent = CHUNK, .output_queue = L0_oq });
+const out_L1 = @get_dsd(fabout_dsd, .{ .fabric_color = L1, .extent = CHUNK, .output_queue = L1_oq });
+// the same four outputs clearing their memory source: `a` for out = mem + fabric (first source), `m` for out = mem
+const out_C0a = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = C0, .extent = CHUNK, .output_queue = C0_oq, .zero = .{ .first_source = true } }) else out_C0;
+const out_C1a = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = C1, .extent = CHUNK, .output_queue = C1_oq, .zero = .{ .first_source = true } }) else out_C1;
+const out_L0a = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = L0, .extent = CHUNK, .output_queue = L0_oq, .zero = .{ .first_source = true } }) else out_L0;
+const out_L1a = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = L1, .extent = CHUNK, .output_queue = L1_oq, .zero = .{ .first_source = true } }) else out_L1;
+const out_C0m = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = C0, .extent = CHUNK, .output_queue = C0_oq, .zero = .{ .second_source = true } }) else out_C0;
+const out_C1m = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = C1, .extent = CHUNK, .output_queue = C1_oq, .zero = .{ .second_source = true } }) else out_C1;
+const out_L0m = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = L0, .extent = CHUNK, .output_queue = L0_oq, .zero = .{ .second_source = true } }) else out_L0;
+const out_L1m = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = L1, .extent = CHUNK, .output_queue = L1_oq, .zero = .{ .second_source = true } }) else out_L1;
+const in_C0  = @get_dsd(fabin_dsd,  .{ .fabric_color = C0, .extent = CHUNK, .input_queue = C0_iq });
+const in_C1  = @get_dsd(fabin_dsd,  .{ .fabric_color = C1, .extent = CHUNK, .input_queue = C1_iq });
+const in_L0  = @get_dsd(fabin_dsd,  .{ .fabric_color = L0, .extent = CHUNK, .input_queue = L0_iq });
+const in_L1  = @get_dsd(fabin_dsd,  .{ .fabric_color = L1, .extent = CHUNK, .input_queue = L1_iq });
+const bc_out = @get_dsd(fabout_dsd, .{ .fabric_color = BC, .extent = CHUNK, .output_queue = BC_oq });
+const bc_in  = @get_dsd(fabin_dsd,  .{ .fabric_color = BC, .extent = CHUNK, .input_queue = BC_iq });
+// QROLE = 1: the role's own four (colors fixed per PE at compile time)
+const in_rxC  = @get_dsd(fabin_dsd,  .{ .fabric_color = RXC_COL, .extent = CHUNK, .input_queue = rxC_iq });
+const in_rxL  = @get_dsd(fabin_dsd,  .{ .fabric_color = RXL_COL, .extent = CHUNK, .input_queue = rxL_iq });
+const out_txC = @get_dsd(fabout_dsd, .{ .fabric_color = TXC_COL, .extent = CHUNK, .output_queue = txC_oq });
+const out_txL = @get_dsd(fabout_dsd, .{ .fabric_color = TXL_COL, .extent = CHUNK, .output_queue = txL_oq });
+const out_txCa = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = TXC_COL, .extent = CHUNK, .output_queue = txC_oq, .zero = .{ .first_source = true } }) else out_txC;
+const out_txLa = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = TXL_COL, .extent = CHUNK, .output_queue = txL_oq, .zero = .{ .first_source = true } }) else out_txL;
+const out_txCm = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = TXC_COL, .extent = CHUNK, .output_queue = txC_oq, .zero = .{ .second_source = true } }) else out_txC;
+const out_txLm = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = TXL_COL, .extent = CHUNK, .output_queue = txL_oq, .zero = .{ .second_source = true } }) else out_txL;
+// MIRROR: DOWN's role DSDs (the perpendicular set: column reduce, row multicast)
+const in_drxC  = @get_dsd(fabin_dsd,  .{ .fabric_color = D_RXC_COL, .extent = CHUNK, .input_queue = drxC_iq });
+const in_drxL  = @get_dsd(fabin_dsd,  .{ .fabric_color = D_RXL_COL, .extent = CHUNK, .input_queue = drxL_iq });
+const out_dtxC = @get_dsd(fabout_dsd, .{ .fabric_color = D_TXC_COL, .extent = CHUNK, .output_queue = dtxC_oq });
+const out_dtxL = @get_dsd(fabout_dsd, .{ .fabric_color = D_TXL_COL, .extent = CHUNK, .output_queue = dtxL_oq });
+const out_dtxCa = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = D_TXC_COL, .extent = CHUNK, .output_queue = dtxC_oq, .zero = .{ .first_source = true } }) else out_dtxC;
+const out_dtxLa = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = D_TXL_COL, .extent = CHUNK, .output_queue = dtxL_oq, .zero = .{ .first_source = true } }) else out_dtxL;
+const out_dtxCm = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = D_TXC_COL, .extent = CHUNK, .output_queue = dtxC_oq, .zero = .{ .second_source = true } }) else out_dtxC;
+const out_dtxLm = if (AUTOZERO != 0) @get_dsd(fabout_dsd, .{ .fabric_color = D_TXL_COL, .extent = CHUNK, .output_queue = dtxL_oq, .zero = .{ .second_source = true } }) else out_dtxL;
+const out_dbc  = @get_dsd(fabout_dsd, .{ .fabric_color = DBC, .extent = CHUNK, .output_queue = dbc_oq });
+const in_dbc   = @get_dsd(fabin_dsd,  .{ .fabric_color = DBC, .extent = CHUNK, .input_queue = dbc_iq });
+
+// role DSDs (select_role; same parity rules as layout.csl)
+var tx:     fabout_dsd = if (QR) out_txC else out_C0;   // stage 2 send: member segment chain out, leader leader-chain out
+var txa:    fabout_dsd = if (QR) out_txCa else out_C0a; // the same output for out = buf + in (AUTOZERO: clears buf)
+var txm:    fabout_dsd = if (QR) out_txCm else out_C0m; // the same output for out = buf (AUTOZERO: clears buf)
+var pack_zero: bool = true;        // false: buf arrives cleared (AUTOZERO, the last send on it cleared it)
+var tx_in:  fabin_dsd  = if (QR) in_rxC else in_C1;     // stage 2 send input: member segment in, leader leader-chain in
+var acc1:   fabin_dsd  = if (QR) in_rxC else in_C1;     // stage 1: leader segment in; diagonal west half
+var acc2:   fabin_dsd  = if (QR) in_rxL else in_L1;     // stage 2 (diagonal): east half, or the only half
+var s1_dsd: mem1d_dsd  = buf0_dsd; // buffer of the piece in stage 1 / stage 2 / multicast
+var s2_dsd: mem1d_dsd  = buf0_dsd;
+var bc_src: mem1d_dsd  = buf0_dsd;
+var pk_ptr: [*]f32     = &buf0;    // buffer being packed / finalized
+var bc_out_v: fabout_dsd = bc_out;  // the multicast: UP down PE column px, MIRROR's DOWN along PE row py
+var bc_in_v:  fabin_dsd  = bc_in;
+var dn: bool = false;              // MIRROR: this PE is in the DOWN half of a solve
+var pk_dsd: mem1d_dsd  = buf0_dsd;
+
+// ---------------- state ----------------
+var px: u16 = 0;
+var py: u16 = 0;
+var is_root: bool = false;
+var is_leader: bool = false;
+var tx_has_in: bool = false;
+var acc1_on: bool = false;
+var acc2_on: bool = false;
+var has_s1: bool = false;  // role has a stage-1 op (leader with a segment, diagonal with both halves)
+var s2_kind: u16 = 0;      // 0 send (member/leader), 1 acc (diagonal), 2 none (diagonal, S == 1)
+var n_row: u16 = 0;        // row pieces of class py
+var n_col: u16 = 0;        // column chunks of class px
+var n_pack: u16 = 0;       // row pieces packed
+var s1_next: u16 = 0;      // next piece to start stage 1
+var s1_fin: u16 = 0;       // pieces whose stage 1 is done (= packed when the role has none)
+var s2_next: u16 = 0;      // next piece to start stage 2
+var c_row: u16 = 0;        // row pieces finished (stage 2 done; diagonal: also finalized)
+var c_col: u16 = 0;        // next / in-flight column chunk
+var col_applied: u16 = 0;  // column chunks applied (diagonal: own pieces finalized)
+var s1_busy: bool = false;
+var s2_busy: bool = false;
+var col_busy: bool = false;
+var bc_busy: bool = false;
+var bc_pending: bool = false;
+var bc_pending_c: u16 = 0;
+var bc_done_n: u16 = 0;
+var ts_r: u16 = 0;
+var ts_row_end: u16 = 0;
+var ts_col_end: u16 = 0;
+var finished: bool = true;
+var bk: u16 = 0;           // batched launch: right-hand side in progress, how many, and its place in x_local / y_local
+var bn: u16 = 1;
+var xoff: u16 = 0;
+var yoff: u16 = 0;
+var woff: u16 = 0;         // MIRROR: the w_out block of the right-hand side in progress (yoff stays 0 there)
+// Iterated application (dld_iter): m solves in one launch, solve k + 1 taking the result of solve k as
+// its right-hand side. With the homes of compile_dld.py --same-homes the b~ value and the output of a sample are
+// word j of x_local and word j of y_local on the SAME PE, so "feed the output back" is a local read: no fabric
+// traffic and no host between two applications. After each solve the PE replaces its result by
+// sigma * (result - theta * input): the scale keeps f32 in range over m applications, the shift gives a caller the
+// shifted operator (a Newton or Chebyshev basis step). The results are stored last first: v_m is word 0 of
+// y_local (one word per PE to read), v_{m-1} word MAX_Y, ..., v_1 word (m - 1) * MAX_Y.
+var it_on: bool = false;
+var it_sigma: f32 = 1.0;
+var it_theta: f32 = 0.0;
+var yprev: u16 = 0;        // where the result of the solve before this one is (its input)
+var wprev: u16 = 0;        // MIRROR: the same in w_out (the outputs are at the x homes: word j of x_local = word j
+                           // of w_out, so "feed the output back" is a local read there too)
+
+// ---------------- PCA on the wafer (NPC > 0) ----------------
+// Power iteration with deflation for P G^T D G P (P = I - 11^T/N), as the earlier on-wafer PCA prototype, on
+// this solver: a --fused --same-homes build applies K = G^T D G (one solve of the 2K system), and the input and the
+// output of a sample are word j of x_local and word j of y_local on the same PE. One step (dld_pca):
+//   y = K x                                                     (the solve: x_local -> y_local)
+//   g = [ Sum y, Sum y v_0 .. Sum y v_{nf-1}, Sum y^2, Sum x y, Sum x x ]   over all samples (all-reduce)
+//   x <- (y - mean - Sum_i (y . v_i) v_i) / ||that||            (demean, deflate, normalize: here, on every PE)
+// ||that||^2 = Sum y^2 - (Sum y)^2 / N - Sum_i (y . v_i)^2 (the 1 / sqrt(N) and the v_i are orthonormal), so one
+// all-reduce is enough; the eigenvalue estimate is the Rayleigh quotient Sum x y / Sum x x (x is in the range of the
+// projection), which does not cancel. The all-reduce runs on the solve's own routes and async op sites (no new
+// colors, queues or DSRs): a piece of length B = nf + 4 per PE row, as a one-piece "solve" (ar_on):
+//   pass 1  every PE packs its partial vector; row v reduces into PE(v, v), which multicasts down column v:
+//           every PE of column px now has R_px, the sum of PE row px
+//   pass 2  every PE packs the R_px it received; row v reduces Sum_px R_px = the total into PE(v, v), which
+//           multicasts it down column v: every PE has the total
+// The rows sum in different orders, so the totals of two PE columns can differ in the last bit; every PE then
+// projects with its own copy (f32 noise of the same size as the projection's own rounding).
+const PCA: bool = NPC > 0;
+const NPCN: u16 = if (NPC > 0) NPC else 1;
+const PB: u16 = NPCN + 4;                   // the all-reduce vector, at most
+const PCA_H: u16 = if (NPC > 0) 32 else 1;  // steps of one launch kept in pca_hist (and the most per launch; 64 -> 32
+                                            // for room on the PE at NPC = 136: chr21 PE memory 45,040 / 49,152 B at NPC 32)
+// words per PE of a vector on the samples: same homes, a sample's output is y_local word j (MAX_Y = samples per PE);
+// MIRROR, a sample is x_local / w_out word j (MAX_X) and y_local holds the coupling values instead
+const SMP: u16 = if (MIRROR != 0) MAX_X else MAX_Y;
+const PCN_Y: u16 = if (NPC > 0) NPCN * SMP else 1;
+var pcs = @zeros([PCN_Y]f32);               // stored components: v_i is words i * SMP .. of the PE's samples
+var gv = @zeros([PB]f32);                   // the reduced vector (pass 1: R_px; pass 2: the total)
+var pca_cfg = @zeros([2]f32);               // host-written: [0] = 1 / N (N = samples)
+var pca_hist = @zeros([4 * PCA_H]f32);      // per step k: Rayleigh quotient, ||projected y||, mean, Sum y^2
+var pca_cyc = @zeros([4]u32);               // cycles of this launch: solves, pass 1, pass 2, projection
+// DSD forms of an all-reduce pass's loops: the scalar zero / copy / product loops cost 24-32 cycles per
+// word (the stored-once logs' pass floors: pack 350 + 24 B, take 107 + 32 B). Every product is still rounded before
+// its add (@fmuls, then @fadds, or a scalar chain where the sum runs over the vector), so the float32 values are the
+// ones of dld_pca.emulate_step. Scratch for the products: buf1 (a pass is one piece: rows use buf0, the column
+// receive buf2; pca_next runs with no op in flight), zeroed again after each use: a row buffer is all zeros outside
+// its piece (AUTOZERO / TRIM: the next solve accumulates onto it). No global DSD var (rx_dsd: locals): an 8-byte
+// global moved .text and the solve ran 210 cycles slower on the S = 8 simulator (simdsd4).
+const gv_dsd  = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{PB} -> gv[i] });
+const SMP_I: i16 = @as(i16, SMP);           // the stride of pcs_dsd (a tensor access takes an i16)
+const pcs_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{NPCN} -> pcs[i * SMP_I] });   // component i, sample 0
+comptime {
+  if (NPC > 0) {
+    @comptime_assert(SMP <= 127, "pcs_dsd strides by SMP words: an i8");
+    @comptime_assert(PB <= CHUNK, "the products' scratch is buf1 (CHUNK words)");
+  }
+}
+var pcs_ptr:      [*]f32 = &pcs;
+var pca_cfg_ptr:  [*]f32 = &pca_cfg;
+var pca_hist_ptr: [*]f32 = &pca_hist;
+var pca_cyc_ptr:  [*]u32 = &pca_cyc;
+var pca_on: bool = false;
+var ar_on: bool = false;                    // the solve machinery runs an all-reduce pass
+var ar_B: u16 = 4;
+var pca_state: u16 = 0;                     // 0 solve, 1 pass 1, 2 pass 2
+var pca_m: u16 = 0;                         // steps in this launch
+var pca_k: u16 = 0;                         // steps done
+var pca_nf: u16 = 0;                        // components already found (projected out)
+var pca_src_x: bool = false;                // pca_project: the vector is x_local itself (no solve)
+var pca_t: u32 = 0;
+var n_own: u16 = 0;                         // samples homed here (words 0 .. n_own - 1 of x_local and y_local)
+var n_row_s: u16 = 0;                       // the solve's piece counts (an all-reduce pass sets them to 1)
+var n_col_s: u16 = 0;
+// Lanczos (dld_lanczos, lz_ritz). A Lanczos step with full re-orthogonalization IS a dld_pca step whose
+// stored vectors are the Lanczos basis q_1 .. q_j: y = K q_j, the all-reduce gives y . q_i for all i, x <- the
+// normalized remainder = q_{j+1}, alpha_j = y . q_j (the step's Rayleigh quotient) and beta_j = the norm (pca_hist).
+// lz_on: every step's new vector is stored as the next basis vector (pcs slot pca_nf) and the next step projects
+// against one more, so m steps run in one launch. The Ritz vectors V = Q S (S from the host's m x m tridiagonal
+// eigenproblem) are formed here: lz_ritz broadcasts kb columns of S (m * kb <= CHUNK words) with the same two-pass
+// all-reduce, where only the PEs of PE column lz_col contribute, each its own slice at its own offset (PE (lz_col, r)
+// holds words r * LZ_L ..), so every PE receives exactly the host's numbers; each PE then forms its samples' kb Ritz
+// components in lz_out.
+const LZ_L: u16 = if (NPC > 0) (CHUNK + SU - 1) / SU else 1;   // words of lz_in per PE (a slice of the broadcast)
+const LZ_KB: u16 = 8;                                         // Ritz vectors per lz_ritz launch, at most
+const LZ_OUT: u16 = if (NPC > 0) LZ_KB * SMP else 1;
+var lz_in = @zeros([LZ_L]f32);                                // host-written (only PE column lz_col: the others stay 0)
+// a broadcast pass 1 leaves R_px = PE (lz_col, px)'s slice at px * LZ_L on PE column px: only that slice is kept (not
+// a CHUNK-long copy: the PE has no room), pass 2 packs it back at px * LZ_L, and the total (in the receive buffer,
+// CHUNK long already) is combined in place (lz_combine)
+var lz_slice = @zeros([LZ_L]f32);
+const lzs_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{LZ_L} -> lz_slice[i] });
+var lz_out = @zeros([LZ_OUT]f32);                             // Ritz vector t of this PE's sample j: word t * SMP + j
+var lz_in_ptr:  [*]f32 = &lz_in;
+var lz_out_ptr: [*]f32 = &lz_out;
+var lz_on: bool = false;
+var lz_bc: bool = false;
+var lz_col: u16 = 0;
+var lz_m: u16 = 0;
+var lz_kb: u16 = 0;
+// Lanczos needs the second projection (CGS2): the norm by Pythagoras (Sum y^2 - Sum of the removed squares) cancels
+// once beta is small against ||K q|| (chr21, float32 host emulation: beta -> 0 after 48 steps, PCs 11-30
+// wrong; with CGS2 and the norm of the twice-projected vector: 128 steps, all 30 within 1.2e-7). So a Lanczos step is
+// solve, all-reduce A on y (alpha = y . q_j, the coefficients), w = y - mean - Sum (y . q_i) q_i NOT normalized,
+// all-reduce B on w, then x = (w - mean' - Sum (w . q_i) q_i) / ||that||: its norm by Pythagoras is safe, the removed
+// part being rounding noise.
+var lz_second: bool = false;                  // the step is in its second projection (all-reduce B)
+// The first projection of a Lanczos step needs only q_{j-1} and q_j: y = K q_j has (in exact arithmetic) no other
+// component, and the second projection removes the rounding remainder against every q_i (chr21 float32 emulation:
+// the same steps and accuracy as two full projections, 128 / 88 steps, lambda <= 3.3e-8 / 3.2e-7). So
+// all-reduce A carries 6 words instead of j + 4 (the per-word cost of a pass is about 70 cycles at S = 755).
+var pca_lo: u16 = 0;                          // first stored slot a projection uses (coefficients: slots lo .. nf-1)
+var lz_alpha: f32 = 0.0;
+var pca_nonorm: bool = false;                 // pca_apply: project, do not normalize, keep the Rayleigh quotient
+
+var tsc_tmp = @zeros([timestamp.tsc_size_words]u16);
+
+noinline fn stamp(slot: u16) void {
+  timestamp.get_timestamp(&tsc_tmp);
+  time_buf[3 * slot + 0] = @as(u32, tsc_tmp[0]);
+  time_buf[3 * slot + 1] = @as(u32, tsc_tmp[1]);
+  time_buf[3 * slot + 2] = @as(u32, tsc_tmp[2]);
+}
+
+// ---------------- optional event log (PROF > 0) ----------------
+// ids: 0 col issue, 1 col done, 2 apply end, 3 pack start, 4 pack end, 5 s1 issue, 6 s1 done, 7 s2 issue,
+//      8 s2 done, 9 local solve end, 10 bc issue, 11 bc done, 12 root apply end, 13 task end (the last thing each
+//      completion / progress task does: when the CE is free again; prof_cp.py tells a task held by a busy CE from
+//      one held by its stream with it)
+//      14 phase marker, the piece field says which: 0 a solve begins on this PE (the log restarts here),
+//      1 MIRROR's DOWN half begins, 2 DOWN is done (UP's role restored), 3 / 4 first / second pass of an all-reduce
+//      begins, 5 / 6 projection (pca_apply) begins / ends, 7 a PCA or Lanczos step is complete, 8 the aligned start
+//      (the --align wait is over: time_buf slot 0), 15 the end of the launch on this PE (the log's last entry: what
+//      follows it in prof_buf is left over from an earlier, longer log). Pieces of the DOWN half and of a pass are
+//      numbered in their own order (DOWN piece p = chunk n - 1 - p); the marker before an event says which it is.
+// The window: a launch stores its events prof_skip .. prof_skip + PROF - 1 (prof_window sets
+// prof_skip, 0 at start). A step with more events than the buffer holds is launched once per window and the host
+// puts the windows one after the other (run_pca.py --prof-steps): chr1's stored-once build has room for 176
+// entries and a Lanczos step makes over a thousand. An event outside the window does the same work and stores
+// into the spare slot, so that ev() costs the same in every window and the launches run alike.
+// ev() stays inlined (34 call sites, 4.5 KB of code with the window; chr1's stored-once build then has room for
+// 176 entries). As one `noinline` function it is 1.0 KB, but that kernel stops the SDK 2.10.1 simulator in the
+// Lanczos run when the log overflows its buffer (sim_prof.sh mp8win with SIM_PCA_RUNS=none, 3 of 3; the inlined
+// kernel passes the same case; cause not located).
+var prof_n: u16 = 0;
+var prof_skip: u16 = 0;
+fn ev(id: u16, piece: u16) void {
+  if (PROF > 0) {
+    timestamp.get_timestamp(&tsc_tmp);
+    var k: u16 = PROF;
+    if (prof_n >= prof_skip) {
+      if (prof_n - prof_skip < PROF) { k = prof_n - prof_skip; }
+    }
+    if (PROFW == 1) {
+      prof_buf[k + 1] = (@as(u32, id) << 28) | (@as(u32, piece & 0xFF) << 20)
+                        | ((@as(u32, tsc_tmp[0]) | (@as(u32, tsc_tmp[1]) << 16)) & 0xFFFFF);
+    } else {
+      prof_buf[2 * k] = (@as(u32, id) << 12) | @as(u32, piece & 0xFFF);
+      prof_buf[2 * k + 1] = @as(u32, tsc_tmp[0]) | (@as(u32, tsc_tmp[1]) << 16);
+    }
+    if (prof_n < 0xFFFF) { prof_n += 1; }
+  }
+}
+fn prof_window(skip: u16) void {
+  prof_skip = skip;
+  sys_mod.unblock_cmd_stream();
+}
+// the log restarts: at the start of every solve (a chained launch keeps its last step) and of a launch without one
+fn prof_reset() void {
+  prof_n = 0;
+  if (PROF > 0) {
+    if (PROFW == 1) {
+      timestamp.get_timestamp(&tsc_tmp);
+      prof_buf[0] = @as(u32, tsc_tmp[0]) | (@as(u32, tsc_tmp[1]) << 16);
+    }
+  }
+}
+
+// ---------------- @map element kernels ----------------
+// byte offsets into [*]u8 views (the i32 tables hold a u32's bits): slot / destination low 16, position / source high 16
+fn scatter_store_bo(pos: i32, v: f32, out: [*]f32) void {
+  const ob = @ptrcast([*]u8, out);
+  @ptrcast(*f32, &ob[@as(u16, pos)]).* = v;
+}
+fn scatter_store16_bo(pos: u16, v: f32, out: [*]f32) void {
+  const ob = @ptrcast([*]u8, out);
+  @ptrcast(*f32, &ob[pos]).* = v;
+}
+fn scatter_add_bo(q: i32, acc: [*]f32, buf: [*]f32) void {
+  const r: u32 = @bitcast(u32, q);
+  const ab = @ptrcast([*]u8, acc);
+  const bb = @ptrcast([*]u8, buf);
+  @ptrcast(*f32, &ab[@as(u16, r & 0xFFFF)]).* += @ptrcast(*f32, &bb[@as(u16, r >> 16)]).*;
+}
+// MAP2: two nonzeros per callback, both loads before the first store (the host gives a pair two different slots)
+fn scatter_add2_bo(q1: i32, q2: i32, acc: [*]f32, buf: [*]f32) void {
+  const r1: u32 = @bitcast(u32, q1);
+  const r2: u32 = @bitcast(u32, q2);
+  const ab = @ptrcast([*]u8, acc);
+  const bb = @ptrcast([*]u8, buf);
+  const y1 = @ptrcast(*f32, &ab[@as(u16, r1 & 0xFFFF)]);
+  const y2 = @ptrcast(*f32, &ab[@as(u16, r2 & 0xFFFF)]);
+  const x1: f32 = @ptrcast(*f32, &bb[@as(u16, r1 >> 16)]).*;
+  const x2: f32 = @ptrcast(*f32, &bb[@as(u16, r2 >> 16)]).*;
+  const v1: f32 = y1.* + x1;
+  const v2: f32 = y2.* + x2;
+  y1.* = v1;
+  y2.* = v2;
+}
+fn scatter_fma_bo(q: i32, a: f32, acc: [*]f32, buf: [*]f32) void {
+  const r: u32 = @bitcast(u32, q);
+  const ab = @ptrcast([*]u8, acc);
+  const bb = @ptrcast([*]u8, buf);
+  @ptrcast(*f32, &ab[@as(u16, r & 0xFFFF)]).* += a * @ptrcast(*f32, &bb[@as(u16, r >> 16)]).*;
+}
+fn loc_add_bo(pr: u32, buf: [*]f32) void {
+  const bb = @ptrcast([*]u8, buf);
+  @ptrcast(*f32, &bb[@as(u16, pr & 0xFFFF)]).* += @ptrcast(*f32, &bb[@as(u16, pr >> 16)]).*;
+}
+fn loc_fma_bo(pr: u32, a: f32, buf: [*]f32) void {
+  const bb = @ptrcast([*]u8, buf);
+  @ptrcast(*f32, &bb[@as(u16, pr & 0xFFFF)]).* += a * @ptrcast(*f32, &bb[@as(u16, pr >> 16)]).*;
+}
+
+// ---------------- local work ----------------
+// pack row chunk c into the row buffer: zero, scatter my slots, add the b~ values homed here
+fn pack_chunk(c: u16) void {
+  const len: u16 = @as(u16, len_row[c]);
+  if (pack_zero) {
+    @fmovs(@set_dsd_length(pk_dsd, len), 0.0);
+  }
+  const s0: i32 = @as(i32, red_seg[c]);
+  const n: i32 = @as(i32, red_seg[c + 1]) - s0;
+  if (n > 0) {
+    const z_d   = @set_dsd_length(@increment_dsd_offset(z_dsd,       @as(i16, s0), f32), @as(u16, n));
+    if (RP16 == 1) {
+      const pos16_d = @set_dsd_length(@increment_dsd_offset(red_pos16_dsd, @as(i16, s0), u16), @as(u16, n));
+      @map(scatter_store16_bo, pos16_d, z_d, pk_ptr);
+    } else {
+      const pos_d = @set_dsd_length(@increment_dsd_offset(red_pos_dsd, @as(i16, s0), i32), @as(u16, n));
+      @map(scatter_store_bo, pos_d, z_d, pk_ptr);
+    }
+  }
+  if (XTAB == 0 and c < XC) {                    // r3 homes: positions px, px + S, ... of the first XC chunks
+    var xi: u16 = c * R;
+    var pos: u16 = px;
+    if (BATCH) {
+      xi += xoff;
+    }
+    while (pos < len) : (pos += SU) {            // no division on the per-piece path
+      pk_ptr[pos] += x_local[xi];
+      xi += 1;
+    }
+  }
+  if (XTAB == 1 and c < XC) {                    // balanced homes: the b~ values of chunk c homed here, by table
+    var k: u16 = @as(u16, x_seg[c]);
+    const ke: u16 = @as(u16, x_seg[c + 1]);
+    if (BATCH) {
+      if (it_on and bk > 0 and MR) {             // dld_iter, MIRROR: the result before is in w_out
+        while (k < ke) : (k += 1) {
+          pk_ptr[@as(u16, x_pos[k])] += w_out[wprev + k];
+        }
+      } else if (it_on and bk > 0) {             // dld_iter: the input is the result of the solve before
+        while (k < ke) : (k += 1) {
+          pk_ptr[@as(u16, x_pos[k])] += y_local[yprev + k];
+        }
+      } else {
+        while (k < ke) : (k += 1) {
+          pk_ptr[@as(u16, x_pos[k])] += x_local[xoff + k];
+        }
+      }
+    } else {
+      while (k < ke) : (k += 1) {
+        pk_ptr[@as(u16, x_pos[k])] += x_local[k];
+      }
+    }
+  }
+}
+
+// z[slot] += (val *) buf[pos] for my nonzeros sourced in column chunk cc; store x homed here
+fn apply_chunk(cc: u16, buf: [*]f32) void {
+  const s0: i32 = @as(i32, nz_seg[cc]);
+  const n: i32 = @as(i32, nz_seg[cc + 1]) - s0;
+  if (n > 0) {
+    if (MAP2 != 0) {                               // binary N: pairs (n is even, the segment starts at an even word)
+      const h: u16 = @as(u16, n) >> 1;
+      @map(scatter_add2_bo, @set_dsd_length(@increment_dsd_offset(nz_slot2_dsd, @as(i16, s0), i32), h),
+           @set_dsd_length(@increment_dsd_offset(nz_slot2_dsd, @as(i16, s0 + 1), i32), h), z_ptr, buf);
+    } else {
+      const slot_d = @set_dsd_length(@increment_dsd_offset(nz_slot_dsd, @as(i16, s0), i32), @as(u16, n));
+      if (VALP) {
+        const v0: i32 = @as(i32, nz_vseg[cc]);
+        const nv: i32 = @as(i32, nz_vseg[cc + 1]) - v0;
+        const nu: i32 = n - nv;
+        if (nu > 0) {
+          @map(scatter_add_bo, @set_dsd_length(slot_d, @as(u16, nu)), z_ptr, buf);
+        }
+        if (nv > 0) {
+          const sv_d = @set_dsd_length(@increment_dsd_offset(nz_slot_dsd, @as(i16, s0 + nu), i32), @as(u16, nv));
+          const vv_d = @set_dsd_length(@increment_dsd_offset(nz_val_dsd, @as(i16, v0), f32), @as(u16, nv));
+          @map(scatter_fma_bo, sv_d, vv_d, z_ptr, buf);
+        }
+      } else if (VAL) {
+        const val_d = @set_dsd_length(@increment_dsd_offset(nz_val_dsd, @as(i16, s0), f32), @as(u16, n));
+        @map(scatter_fma_bo, slot_d, val_d, z_ptr, buf);
+      } else {
+        @map(scatter_add_bo, slot_d, z_ptr, buf);
+      }
+    }
+  }
+  var yk: u16 = @as(u16, y_seg[cc]);
+  const ye: u16 = @as(u16, y_seg[cc + 1]);
+  if (YDST != 0) {
+    while (yk < ye) : (yk += 1) {                // the slot is the table's (same homes, several words per PE)
+      y_local[yoff + @as(u16, y_dst[yk])] = buf[@as(u16, y_pos[yk])];
+    }
+  } else if (BATCH) {
+    while (yk < ye) : (yk += 1) {
+      y_local[yoff + yk] = buf[@as(u16, y_pos[yk])];
+    }
+  } else {
+    while (yk < ye) : (yk += 1) {                // output rows of this chunk homed here
+      y_local[yk] = buf[@as(u16, y_pos[yk])];
+    }
+  }
+}
+
+// diagonal: intra-chunk edges of chunk c, in row order (sources precede their rows)
+fn local_solve(c: u16) void {
+  const s0: i32 = @as(i32, loc_seg[c]);
+  const n: i32 = @as(i32, loc_seg[c + 1]) - s0;
+  if (n > 0) {
+    const pr_d = @set_dsd_length(@increment_dsd_offset(loc_pair_dsd, @as(i16, s0), u32), @as(u16, n));
+    if (VAL) {
+      const v_d = @set_dsd_length(@increment_dsd_offset(loc_val_dsd, @as(i16, s0), f32), @as(u16, n));
+      @map(loc_fma_bo, pr_d, v_d, pk_ptr);
+    } else {
+      @map(loc_add_bo, pr_d, pk_ptr);
+    }
+  }
+}
+
+// ---------------- piece lengths (MIRROR's DOWN: the chunks backwards, the two classes swapped) ----------------
+fn red_len(p: u16) u16 {
+  if (PCA) {
+    if (ar_on) {
+      return ar_B;
+    }
+  }
+  if (MR) {
+    if (dn) {
+      return @as(u16, len_col[n_col_s - 1 - p]);
+    }
+  }
+  return @as(u16, len_row[p]);
+}
+fn rcv_len(q: u16) u16 {
+  if (PCA) {
+    if (ar_on) {
+      return ar_B;
+    }
+  }
+  if (MR) {
+    if (dn) {
+      return @as(u16, len_row[n_row_s - 1 - q]);
+    }
+  }
+  return @as(u16, len_col[q]);
+}
+// may piece p be packed? UP: its column chunks are applied; MIRROR's DOWN: row chunk need_d of its chunk has
+// arrived (row chunks arrive backwards: after k of them, the smallest is n_row_s - k)
+fn pack_ready(p: u16) bool {
+  if (MR) {
+    if (dn) {
+      const nd: u16 = @as(u16, need_d[n_col_s - 1 - p]);
+      return nd >= MAX_CH or col_applied + nd >= n_row_s;
+    }
+  }
+  return col_applied >= @as(u16, need[p]);
+}
+
+// ---------------- fabric ops ----------------
+fn select_buf(p: u16) void {
+  if ((p & 1) == 0) {
+    pk_ptr = buf0_ptr;
+    pk_dsd = buf0_dsd;
+  } else {
+    pk_ptr = buf1_ptr;
+    pk_dsd = buf1_dsd;
+  }
+}
+
+fn issue_s1(p: u16) void {
+  const len: u16 = red_len(p);
+  s1_dsd = if ((p & 1) == 0) buf0_dsd else buf1_dsd;
+  const rd = @set_dsd_length(s1_dsd, len);
+  s1_busy = true;
+  ev(5, p);
+  @fadds(rd, rd, @set_dsd_length(acc1, len), .{ .async = true, .activate = s1_done_id });
+}
+
+fn issue_s2(p: u16) void {
+  const len: u16 = red_len(p);
+  s2_dsd = if ((p & 1) == 0) buf0_dsd else buf1_dsd;
+  const rd = @set_dsd_length(s2_dsd, len);
+  s2_busy = true;
+  ev(7, p);
+  if (s2_kind == 0) {
+    if (tx_has_in) {
+      @fadds(@set_dsd_length(txa, len), rd, @set_dsd_length(tx_in, len), .{ .async = true, .activate = s2_done_id });
+    } else {
+      @fmovs(@set_dsd_length(txm, len), rd, .{ .async = true, .activate = s2_done_id });
+    }
+  } else if (s2_kind == 1) {
+    @fadds(rd, rd, @set_dsd_length(acc2, len), .{ .async = true, .activate = s2_done_id });
+  } else {
+    @activate(s2_done_id);             // S == 1
+  }
+}
+
+// COMBINE: the two passes of a leader or the diagonal become two concurrent ops joined by a FIFO, so the piece is
+// not stored between its two input streams:
+//   leader    fifo = buf + segment in  ||  out = leader-chain in + fifo
+//   diagonal  fifo = buf + west half   ||  buf = east half + fifo
+// A WSE-3 op takes one fabric input, so two ops stay; what goes away is the whole-piece wait between them. f32 add is
+// commutative, so the result is bit-identical to (buf + first) + second. The second op writes buf[k] only after the
+// first has read it. Same wait-for edges as the sequential stages (both streams, in piece order).
+fn issue_combine(p: u16) void {
+  const len: u16 = red_len(p);
+  s1_dsd = if ((p & 1) == 0) buf0_dsd else buf1_dsd;
+  const rd = @set_dsd_length(s1_dsd, len);
+  s1_busy = true;
+  s2_busy = true;
+  if (FP_ON) {
+    fp_cnt = (fp_cnt + len) & 31;
+  }
+  ev(5, p);
+  ev(7, p);
+  @fadds(fifo, rd, @set_dsd_length(acc1, len), .{ .async = true, .activate = s1_done_id });
+  if (s2_kind == 0) {
+    @fadds(@set_dsd_length(tx, len), @set_dsd_length(tx_in, len), fifo, .{ .async = true, .activate = s2_done_id });
+  } else {
+    @fadds(rd, @set_dsd_length(acc2, len), fifo, .{ .async = true, .activate = s2_done_id });
+  }
+}
+
+fn issue_bcast(c: u16) void {
+  const len: u16 = red_len(c);
+  bc_src = if ((c & 1) == 0) buf0_dsd else buf1_dsd;
+  bc_busy = true;
+  ev(10, c);
+  @fmovs(@set_dsd_length(bc_out_v, len), @set_dsd_length(bc_src, len), .{ .async = true, .activate = bc_done_id });
+}
+
+// ---------------- row thread ----------------
+task s1_done() void {
+  ev(6, s1_fin);
+  s1_busy = false;
+  s1_fin += 1;
+  schedule();
+  ev(13, 0);
+}
+
+task s2_done() void {
+  const c: u16 = c_row;
+  ev(8, c);
+  if (is_root) {
+    // piece c is reduced in buf[c % 2]: local solve, multicast, apply
+    select_buf(c);
+    if (PCA and ar_on) {
+      // an all-reduce pass: the piece is the reduced vector, nothing to solve
+    } else if (MR and dn) {
+      local_solve_t(n_col_s - 1 - c);
+    } else {
+      local_solve(c);
+    }
+    ev(9, c);
+    if (S > 1) {
+      if (bc_busy) {
+        bc_pending = true;
+        bc_pending_c = c;
+      } else {
+        issue_bcast(c);
+      }
+    } else {
+      bc_done_n += 1;
+    }
+    if (PCA and ar_on) {
+      ar_take(pk_ptr);
+    } else if (MR and dn) {
+      down_unpack(n_row_s - 1 - c, pk_ptr);   // the diagonal does not receive its own multicast
+    } else {
+      apply_chunk(c, pk_ptr);
+    }
+    ev(12, c);
+    col_applied += 1;
+  }
+  c_row += 1;
+  s2_busy = false;
+  schedule();
+  ev(13, 0);
+}
+
+task bc_done() void {
+  ev(11, bc_done_n);
+  bc_busy = false;
+  bc_done_n += 1;
+  if (bc_pending) {
+    bc_pending = false;
+    issue_bcast(bc_pending_c);
+  }
+  schedule();
+  ev(13, 0);
+}
+
+// ---------------- column thread (non-diagonal) ----------------
+// A receiver that is still applying holds the whole column's multicast behind it. With COLBUF = 2 the next receive
+// starts first, into the other buffer, and the apply runs while it streams.
+fn issue_col() void {
+  if (!is_root and !col_busy and c_col < n_col) {
+    const len: u16 = rcv_len(c_col);
+    col_busy = true;
+    ev(0, c_col);
+    var rx_dsd: mem1d_dsd = buf2_dsd;
+    if (COLBUF > 1) {
+      if ((c_col & 1) == 1) {
+        rx_dsd = buf3_dsd;
+      }
+    }
+    @fmovs(@set_dsd_length(rx_dsd, len), @set_dsd_length(bc_in_v, len),
+           .{ .async = true, .activate = col_done_id });
+  }
+}
+
+task col_done() void {
+  const cc: u16 = c_col;
+  ev(1, cc);
+  c_col += 1;
+  col_busy = false;
+  var rb: [*]f32 = buf2_ptr;
+  if (COLBUF > 1) {
+    issue_col();
+    if ((cc & 1) == 1) {
+      rb = buf3_ptr;
+    }
+  }
+  if (PCA and ar_on) {
+    ar_take(rb);
+  } else if (MR and dn) {
+    down_unpack(n_row_s - 1 - cc, rb);
+  } else {
+    apply_chunk(cc, rb);
+  }
+  ev(2, cc);
+  col_applied += 1;
+  schedule();
+  ev(13, 0);
+}
+
+fn issue_stages() void {
+  if (COMBINE != 0) {
+    if (!s2_busy and !s1_busy and s2_next < n_pack) {
+      if (has_s1) {
+        issue_combine(s2_next);
+      } else {
+        issue_s2(s2_next);
+      }
+      s2_next += 1;
+    }
+    return;
+  }
+  if (!s2_busy and s2_next < s1_fin) {
+    issue_s2(s2_next);
+    s2_next += 1;
+  }
+  if (has_s1 and !s1_busy and s1_next < n_pack) {
+    issue_s1(s1_next);
+    s1_next += 1;
+  }
+}
+
+// ---------------- aligned start (ALIGNX or ALIGN > 0) ----------------
+// The host launch does not reach the PEs together. On the CS-3 it runs along every PE row from west to east, several
+// cycles per PE, and reaches the PE rows from the last one upwards, a cycle or two per row (the driver prints both
+// from every run: LAUNCH_STAGGER). A PE at physical (x, y) therefore waits
+//     (ALIGNX * (width - 1 - x) + ALIGN * y) / 16  cycles
+// after its launch, so that all PEs start together, and stamps slot 0 after the wait: the solve is then timed as a
+// solve started on the fabric would run, without the launch's own travel time. The wait is a local task that
+// re-activates itself (it reads the clock each time), not a loop inside the launch handler.
+var waiting: bool = false;
+var align_t0: u32 = 0;
+var align_want: u32 = 0;
+
+fn align_arm() void {
+  align_t0 = time_buf[0] | (time_buf[1] << 16);
+  align_want = (@as(u32, SU - 1 - px) * @as(u32, ALIGNX) + @as(u32, py) * @as(u32, ALIGN)) >> 4;
+  waiting = align_want > 0;
+}
+
+fn align_reached() bool {
+  timestamp.get_timestamp(&tsc_tmp);
+  const now: u32 = @as(u32, tsc_tmp[0]) | (@as(u32, tsc_tmp[1]) << 16);
+  var el: u32 = 0;
+  if (now >= align_t0) {
+    el = now - align_t0;
+  } else {
+    el = now + (0xFFFFFFFF - align_t0) + 1;      // the low 32 bits of the clock wrapped during the wait
+  }
+  return el >= align_want;
+}
+
+// ---------------- start on a wavelet from the wafer (GOSTART > 0) ----------------
+// An instrument, not a fix. It was built on the assumption that the host's launch reaches a PE a few
+// cycles earlier or later from one launch to the next. The CS-3 says it does not: with GOSTART the wavelet's arrival
+// on a PE's own clock (which restarts at the PE's launch) is the same in every solve on every PE (chr21, 12 solves,
+// 570,025 PEs: spread 0), and so is the aligned wait. The launch's pattern is fixed, and a build's solves differ
+// from each other all the same (round 0 as much as without GOSTART): the variation enters during the solve.
+// What it does: the launch only arms a PE (everything solve_begin does: role, piece counts, zeroing) and the solve
+// starts on ONE wavelet that PE (0, S - 1) sends GOSTART cycles after its own launch: east along the last PE row and
+// north up every PE column (layout.csl, color GO), the direction the launch itself takes. Slot GO_SLOT holds the
+// time the PE was armed and slot GO_SLOT + 1 the wavelet's arrival; the driver fails a run whose smallest margin is
+// not some hundred cycles. (A wavelet that comes first still starts the PE when it is armed: late, the solve is
+// right.) ALIGN / ALIGNX count from the wavelet's arrival. Only the first solve of a launch starts this way
+// (dld_solve; not built with MIRROR, NB > 1 or PCA: compile_dld.py). Use: the two stamps measure the launch's
+// arrival per PE, and a start pattern can be chosen on the wafer (source and routes) instead of taken from the host.
+var go_armed: bool = false;
+var go_early: bool = false;
+var go_src: bool = false;                            // the source is waiting to send
+var go_word = @zeros([1]u32);
+const go_mem = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{1} -> go_word[i] });
+const go_out = @get_dsd(fabout_dsd, .{ .fabric_color = GO, .extent = 1, .output_queue = GO_oq });
+
+// the start itself: slot 0, then the launch's own path (the aligned wait if any, progress)
+fn go_begin() void {
+  stamp(0);
+  time_buf[3 * GO_SLOT + 3] = time_buf[0];
+  time_buf[3 * GO_SLOT + 4] = time_buf[1];
+  time_buf[3 * GO_SLOT + 5] = time_buf[2];
+  if (ALIGN != 0 or ALIGNX != 0) {
+    align_arm();
+  }
+  @activate(progress_id);
+}
+
+// the end of the launch's work on this PE
+fn go_arm() void {
+  stamp(GO_SLOT);
+  if (px == 0 and py == SU - 1) {
+    align_t0 = time_buf[0] | (time_buf[1] << 16);    // the source: GOSTART cycles from its launch (dld_solve's stamp)
+    align_want = @as(u32, GOSTART);
+    waiting = true;
+    go_src = true;
+    @activate(progress_id);
+    return;
+  }
+  if (go_early) {
+    go_early = false;
+    go_begin();
+    return;
+  }
+  go_armed = true;
+}
+
+task go_task(w: u32) void {
+  go_word[0] = w;
+  if (!go_armed) {
+    go_early = true;
+    return;
+  }
+  go_armed = false;
+  go_begin();
+}
+
+task progress() void {
+  if (waiting) {
+    if (!align_reached()) {
+      @activate(progress_id);
+      return;
+    }
+    waiting = false;
+    if (GO_ON) {                                     // (nested: a comptime-false branch is not compiled)
+      if (go_src) {
+        go_src = false;
+        @mov32(go_out, go_mem);                      // one wavelet, sent before this task goes on
+        go_begin();
+        return;
+      }
+    }
+    stamp(0);
+    ev(14, 8);
+  }
+  schedule();
+  ev(13, 0);
+}
+
+// the scheduler: called directly from the completion tasks (one task switch per completion, not two)
+fn schedule() void {
+  if (finished) {
+    return;
+  }
+  issue_col();
+  issue_stages();
+  // pack ahead: piece p goes into buf[p % 2], free once piece p-2 is finished (diagonal: and multicast)
+  while (n_pack < n_row and n_pack < c_row + 2 and ((PCA and ar_on) or pack_ready(n_pack))
+         and (!is_root or bc_done_n + 2 > n_pack)) {
+    select_buf(n_pack);
+    ev(3, n_pack);
+    if (PCA and ar_on) {
+      ar_pack();
+    } else if (MR and dn) {
+      down_pack(n_col_s - 1 - n_pack);
+    } else {
+      pack_chunk(n_pack);
+    }
+    ev(4, n_pack);
+    n_pack += 1;
+    if (!has_s1) {
+      s1_fin = n_pack;
+    }
+    issue_stages();
+  }
+  while (ts_r < NR and c_row >= ts_row_end and col_applied >= ts_col_end) {
+    if (ts_r < MAX_TS) {
+      stamp(2 + ts_r);
+    }
+    ts_r += 1;
+    if (ts_r < NR) {
+      ts_row_end += @as(u16, q_row[ts_r]);
+      ts_col_end += @as(u16, q_col[ts_r]);
+    }
+  }
+  if (c_row == n_row and col_applied == n_col and !bc_busy and !bc_pending and ts_r >= NR) {
+    if (MR and !(PCA and ar_on)) {
+      if (!dn) {
+        down_begin();                    // UP is done on this PE: its DOWN half
+        return;
+      }
+      up_restore();                      // DOWN is done: UP's role again for the next solve
+    }
+    if (PCA) {
+      if (pca_on) {
+        pca_next();                      // the next part of a PCA step (pass, projection, next step) or the end
+        return;
+      }
+    }
+    if (BATCH and it_on) {               // dld_iter (exported with NB > 1 only)
+      iter_step();
+    }
+    if (BATCH) {
+      if (bk + 1 < bn) {
+        // the next right-hand side of the batch. This PE starts it on its own, as soon as it is done with the one
+        // before: every stream is consumed in order by receives of fixed length, so a neighbour that is still in
+        // the earlier solve takes this PE's new pieces after the old ones (the same as two queued launches, where
+        // PE rows start the next solve at different times).
+        bk += 1;
+        if (it_on and MR) {
+          wprev = woff;
+          woff -= MAX_X;
+        } else if (it_on) {
+          yprev = yoff;
+          yoff -= MAX_Y;
+        } else if (MR) {
+          xoff += MAX_X;
+          woff += MAX_X;
+        } else {
+          xoff += MAX_X;
+          yoff += MAX_Y;
+        }
+        if (TRIM != 0) {
+          @fmovs(z_dsd, 0.0);
+        }
+        solve_begin(false);
+        return;
+      }
+    }
+    finished = true;
+    if (TRIM != 0) {
+      @fmovs(z_dsd, 0.0);                // leave the accumulators clear for the next solve (inside the timed span)
+    }
+    if (YH_ON) {
+      @fs2h(yh_dst_dsd, yh_src_dsd);     // the outputs homed here, f32 -> f16, for the D2H of y_half
+      yh_last[0] = y_half[YH_LEN - 2];
+      yh_last[1] = y_half[YH_LEN - 1];
+    }
+    if (YP_ON) {
+      pack_outputs();                    // ... or packed to 24 / 21 bits per value, for the D2H of y_pack
+    }
+    ev(14, 15);
+    stamp(1);
+    if (FP_ON) {
+      fifo_pad();                        // after the end stamp: not in the solve's cycles
+    }
+    sys_mod.unblock_cmd_stream();
+  }
+}
+
+// y_local -> y_pack (see the declaration of y_pack): a few scalar operations per value, once per solve
+fn pack_outputs() void {
+  var g: u16 = 0;
+  var i: u16 = 0;      // half-word index into y_local
+  var o: u16 = 0;      // half-word index into y_pack
+  if (YP_G == 2) {
+    while (g < YP_FULL) : (g += 1) {
+      const la: u16 = y_src16[i];
+      const ha: u16 = y_src16[i + 1];
+      const lb: u16 = y_src16[i + 2];
+      const hb: u16 = y_src16[i + 3];
+      y_pack[o] = ha;
+      y_pack[o + 1] = (la & 0xff00) | (hb >> 8);
+      y_pack[o + 2] = (hb << 8) | (lb >> 8);
+      i += 4;
+      o += 3;
+    }
+    if (YP_REST == 1) {
+      y_pack[o] = y_src16[i + 1];
+      y_pack[o + 1] = y_src16[i] & 0xff00;
+      y_pack[o + 2] = 0;
+    }
+  } else {
+    while (g < YP_FULL) : (g += 1) {
+      y_pack[o] = y_src16[i + 1];
+      y_pack[o + 1] = y_src16[i + 3];
+      y_pack[o + 2] = y_src16[i + 5];
+      y_pack[o + 3] = ((y_src16[i] >> 11) << 10) | ((y_src16[i + 2] >> 11) << 5) | (y_src16[i + 4] >> 11);
+      i += 6;
+      o += 4;
+    }
+    if (YP_REST == 1) {
+      y_pack[o] = y_src16[i + 1];
+      y_pack[o + 1] = 0;
+      y_pack[o + 2] = 0;
+      y_pack[o + 3] = (y_src16[i] >> 11) << 10;
+    }
+    if (YP_REST == 2) {
+      y_pack[o] = y_src16[i + 1];
+      y_pack[o + 1] = y_src16[i + 3];
+      y_pack[o + 2] = 0;
+      y_pack[o + 3] = ((y_src16[i] >> 11) << 10) | ((y_src16[i + 2] >> 11) << 5);
+    }
+  }
+}
+
+// roles from the PE coordinates (identical rules to the routes in layout.csl)
+fn select_role() void {
+  const GU: u16 = G;
+  is_root = (px == py);
+  is_leader = false;
+  tx_has_in = false;
+  acc1_on = false;
+  acc2_on = false;
+  has_s1 = false;
+  if (is_root) {
+    acc1_on = (py > 0);                   // west half (px < py) exists
+    acc2_on = (py + 1 < SU);              // east half (px > py) exists
+    if (QR) {
+      acc1 = in_rxC;                      // bound to L[py % 2]: the west half
+      acc2 = in_rxL;                      // L[(py + 1) % 2]: the east half
+    } else if (py % 2 == 0) {
+      acc1 = in_L0;
+      acc2 = in_L1;
+    } else {
+      acc1 = in_L1;
+      acc2 = in_L0;
+    }
+    has_s1 = acc1_on and acc2_on;
+    s2_kind = 1;
+    if (acc1_on and !acc2_on) {
+      acc2 = acc1;                        // only the west half: it is stage 2
+    } else if (!acc1_on and !acc2_on) {
+      s2_kind = 2;                        // S == 1
+    }
+    return;
+  }
+  s2_kind = 0;
+  var d: u16 = 0;
+  var dmax: u16 = 0;
+  if (px < py) {
+    d = py - px;
+    dmax = py;
+  } else {
+    d = px - py;
+    dmax = SU - 1 - py;
+  }
+  is_leader = ((d - 1) % GU) == 0;
+  const seg_rx: bool = (d < dmax) and ((d % GU) != 0);
+  const odd: bool = (px % 2) == 1;
+  if (QR) {
+    // the queues are bound to this PE's own colors (layout.csl UPAR): the same choices as below without parity
+    if (is_leader) {
+      tx = out_txL;
+      txa = out_txLa;
+      txm = out_txLm;
+      tx_in = in_rxL;
+      tx_has_in = (d + GU <= dmax);
+      acc1 = in_rxC;
+      acc1_on = seg_rx;
+      has_s1 = seg_rx;
+      if (COMBINE != 0 and seg_rx and !tx_has_in) {   // farthest leader: out = buf + segment in, one pass
+        tx_in = acc1;
+        tx_has_in = true;
+        has_s1 = false;
+      }
+    } else {
+      tx = out_txC;
+      txa = out_txCa;
+      txm = out_txCm;
+      tx_in = in_rxC;
+      tx_has_in = seg_rx;
+    }
+    return;
+  }
+  if (px < py) {
+    // east side: send X[(px+1)%2], receive X[px%2]
+    if (is_leader) {
+      tx = if (odd) out_L0 else out_L1;
+      txa = if (odd) out_L0a else out_L1a;
+      txm = if (odd) out_L0m else out_L1m;
+      tx_in = if (odd) in_L1 else in_L0;
+      tx_has_in = (d + GU <= dmax);
+      acc1 = if (odd) in_C1 else in_C0;
+      acc1_on = seg_rx;
+      has_s1 = seg_rx;
+      if (COMBINE != 0 and seg_rx and !tx_has_in) {   // farthest leader: out = buf + segment in, one pass
+        tx_in = acc1;
+        tx_has_in = true;
+        has_s1 = false;
+      }
+    } else {
+      tx = if (odd) out_C0 else out_C1;
+      txa = if (odd) out_C0a else out_C1a;
+      txm = if (odd) out_C0m else out_C1m;
+      tx_in = if (odd) in_C1 else in_C0;
+      tx_has_in = seg_rx;
+    }
+  } else {
+    // west side: send X[px%2], receive X[(px+1)%2]
+    if (is_leader) {
+      tx = if (odd) out_L1 else out_L0;
+      txa = if (odd) out_L1a else out_L0a;
+      txm = if (odd) out_L1m else out_L0m;
+      tx_in = if (odd) in_L0 else in_L1;
+      tx_has_in = (d + GU <= dmax);
+      acc1 = if (odd) in_C0 else in_C1;
+      acc1_on = seg_rx;
+      has_s1 = seg_rx;
+      if (COMBINE != 0 and seg_rx and !tx_has_in) {   // farthest leader: out = buf + segment in, one pass
+        tx_in = acc1;
+        tx_has_in = true;
+        has_s1 = false;
+      }
+    } else {
+      tx = if (odd) out_C1 else out_C0;
+      txa = if (odd) out_C1a else out_C0a;
+      txm = if (odd) out_C1m else out_C0m;
+      tx_in = if (odd) in_C0 else in_C1;
+      tx_has_in = seg_rx;
+    }
+  }
+}
+
+// the diagonal needs its buffer after the multicast; a combining leader reads it into the FIFO
+fn set_pack_zero() void {
+  pack_zero = true;
+  if (AUTOZERO != 0) {
+    if (!is_root) {
+      pack_zero = false;
+      if (COMBINE != 0) {
+        pack_zero = has_s1;
+      }
+    }
+  }
+}
+
+// ---------------- MIRROR: DOWN on UP's tables ----------------
+// DOWN's roles: UP's rules transposed (the column reduce into PE(px, px); layout.csl's perpendicular routes)
+fn select_role_down() void {
+  const GU: u16 = G;
+  is_root = (px == py);
+  is_leader = false;
+  tx_has_in = false;
+  acc1_on = false;
+  acc2_on = false;
+  has_s1 = false;
+  if (is_root) {
+    acc1_on = (px > 0);                   // the half above (py < px), DL[px % 2] from the NORTH
+    acc2_on = (px + 1 < SU);              // the half below, DL[(px + 1) % 2] from the SOUTH
+    acc1 = in_drxC;
+    acc2 = in_drxL;
+    has_s1 = acc1_on and acc2_on;
+    s2_kind = 1;
+    if (acc1_on and !acc2_on) {
+      acc2 = acc1;
+    } else if (!acc1_on and !acc2_on) {
+      s2_kind = 2;
+    }
+    return;
+  }
+  s2_kind = 0;
+  var d: u16 = 0;
+  var dmax: u16 = 0;
+  if (py < px) {
+    d = px - py;
+    dmax = px;
+  } else {
+    d = py - px;
+    dmax = SU - 1 - px;
+  }
+  is_leader = ((d - 1) % GU) == 0;
+  const seg_rx: bool = (d < dmax) and ((d % GU) != 0);
+  if (is_leader) {
+    tx = out_dtxL;
+    txa = out_dtxLa;
+    txm = out_dtxLm;
+    tx_in = in_drxL;
+    tx_has_in = (d + GU <= dmax);
+    acc1 = in_drxC;
+    acc1_on = seg_rx;
+    has_s1 = seg_rx;
+    if (COMBINE != 0 and seg_rx and !tx_has_in) {
+      tx_in = acc1;
+      tx_has_in = true;
+      has_s1 = false;
+    }
+  } else {
+    tx = out_dtxC;
+    txa = out_dtxCa;
+    txm = out_dtxCm;
+    tx_in = in_drxC;
+    tx_has_in = seg_rx;
+  }
+}
+
+fn reset_pieces() void {
+  n_pack = 0;
+  s1_next = 0;
+  s1_fin = 0;
+  s2_next = 0;
+  c_row = 0;
+  c_col = 0;
+  col_applied = 0;
+  s1_busy = false;
+  s2_busy = false;
+  col_busy = false;
+  bc_busy = false;
+  bc_pending = false;
+  bc_done_n = 0;
+}
+
+// UP is done on this PE (every op idle): its DOWN half. A role that does not zero its buffers (AUTOZERO) finds them
+// cleared only if UP's role left them so: otherwise clear them once here.
+fn down_begin() void {
+  dn = true;
+  ev(14, 1);
+  const up_pz: bool = pack_zero;
+  select_role_down();
+  set_pack_zero();
+  if (!pack_zero and up_pz) {
+    @fmovs(buf0_dsd, 0.0);
+    @fmovs(buf1_dsd, 0.0);
+  }
+  bc_out_v = out_dbc;
+  bc_in_v = in_dbc;
+  n_row = n_col_s;                       // DOWN reduces this PE's column-class chunks, backwards
+  n_col = n_row_s;                       // ... and receives its row-class chunks, backwards
+  reset_pieces();
+  ts_r = NR;                             // no per-round stamps in the DOWN half
+  @activate(progress_id);                // schedule() from a task (this runs inside schedule())
+}
+
+fn up_restore() void {
+  dn = false;
+  ev(14, 2);
+  const dn_pz: bool = pack_zero;
+  select_role();
+  set_pack_zero();
+  if (!pack_zero and dn_pz) {
+    @fmovs(buf0_dsd, 0.0);
+    @fmovs(buf1_dsd, 0.0);
+  }
+  bc_out_v = bc_out;
+  bc_in_v = bc_in;
+  n_row = n_row_s;
+  n_col = n_col_s;
+}
+
+fn gather_add_bo(q: i32, w: [*]f32, pk: [*]f32) void {
+  const r: u32 = @bitcast(u32, q);
+  const wb = @ptrcast([*]u8, w);
+  const pb = @ptrcast([*]u8, pk);
+  @ptrcast(*f32, &pb[@as(u16, r >> 16)]).* += @ptrcast(*f32, &wb[@as(u16, r & 0xFFFF)]).*;
+}
+fn gather_fma_bo(q: i32, a: f32, w: [*]f32, pk: [*]f32) void {
+  const r: u32 = @bitcast(u32, q);
+  const wb = @ptrcast([*]u8, w);
+  const pb = @ptrcast([*]u8, pk);
+  @ptrcast(*f32, &pb[@as(u16, r >> 16)]).* += a * @ptrcast(*f32, &wb[@as(u16, r & 0xFFFF)]).*;
+}
+fn gather_slot16_bo(pos: u16, buf: [*]f32) f32 {
+  const bb = @ptrcast([*]u8, buf);
+  return @ptrcast(*f32, &bb[pos]).*;
+}
+fn gather_slot32_bo(pos: i32, buf: [*]f32) f32 {
+  const bb = @ptrcast([*]u8, buf);
+  return @ptrcast(*f32, &bb[@as(u16, pos)]).*;
+}
+
+// DOWN pack of column chunk c (class px): zero (role), the coupling D y stored by UP's apply of this chunk, then the
+// gather over UP's nonzero run of the chunk read the other way: pk[pos] += (val *) w[slot]
+fn down_pack(c: u16) void {
+  const len: u16 = @as(u16, len_col[c]);
+  if (pack_zero) {
+    @fmovs(@set_dsd_length(pk_dsd, len), 0.0);
+  }
+  var k: u16 = @as(u16, y_seg[c]);
+  const ke: u16 = @as(u16, y_seg[c + 1]);
+  while (k < ke) : (k += 1) {
+    var t: f32 = y_local[k];
+    if (MV) {
+      t = m_val[k] * t;
+    }
+    pk_ptr[@as(u16, y_pos[k])] += t;
+  }
+  const s0: i32 = @as(i32, nz_seg[c]);
+  const n: i32 = @as(i32, nz_seg[c + 1]) - s0;
+  if (n > 0) {
+    const slot_d = @set_dsd_length(@increment_dsd_offset(nz_slot_dsd, @as(i16, s0), i32), @as(u16, n));
+    if (VALP) {
+      const v0: i32 = @as(i32, nz_vseg[c]);
+      const nv: i32 = @as(i32, nz_vseg[c + 1]) - v0;
+      const nu: i32 = n - nv;
+      if (nu > 0) {
+        @map(gather_add_bo, @set_dsd_length(slot_d, @as(u16, nu)), z_ptr, pk_ptr);
+      }
+      if (nv > 0) {
+        const sv_d = @set_dsd_length(@increment_dsd_offset(nz_slot_dsd, @as(i16, s0 + nu), i32), @as(u16, nv));
+        const vv_d = @set_dsd_length(@increment_dsd_offset(nz_val_dsd, @as(i16, v0), f32), @as(u16, nv));
+        @map(gather_fma_bo, sv_d, vv_d, z_ptr, pk_ptr);
+      }
+    } else if (VAL) {
+      const val_d = @set_dsd_length(@increment_dsd_offset(nz_val_dsd, @as(i16, s0), f32), @as(u16, n));
+      @map(gather_fma_bo, slot_d, val_d, z_ptr, pk_ptr);
+    } else {
+      @map(gather_add_bo, slot_d, z_ptr, pk_ptr);
+    }
+  }
+}
+
+// DOWN unpack of row chunk c (class py) from the multicast: w into the slots UP packed (z: UP is done with them),
+// and the outputs at the x homes
+fn down_unpack(c: u16, buf: [*]f32) void {
+  const s0: i32 = @as(i32, red_seg[c]);
+  const n: i32 = @as(i32, red_seg[c + 1]) - s0;
+  if (n > 0) {
+    const z_d = @set_dsd_length(@increment_dsd_offset(z_dsd, @as(i16, s0), f32), @as(u16, n));
+    if (RP16 == 1) {
+      const pos16_d = @set_dsd_length(@increment_dsd_offset(red_pos16_dsd, @as(i16, s0), u16), @as(u16, n));
+      @map(gather_slot16_bo, pos16_d, buf, z_d);
+    } else {
+      const pos_d = @set_dsd_length(@increment_dsd_offset(red_pos_dsd, @as(i16, s0), i32), @as(u16, n));
+      @map(gather_slot32_bo, pos_d, buf, z_d);
+    }
+  }
+  var k: u16 = @as(u16, x_seg[c]);
+  const ke: u16 = @as(u16, x_seg[c + 1]);
+  while (k < ke) : (k += 1) {
+    w_out[woff + k] = buf[@as(u16, x_pos[k])];
+  }
+}
+
+// DOWN on the diagonal: the intra-chunk edges transposed, the pairs in reverse (source and destination swapped)
+fn local_solve_t(c: u16) void {
+  const k0: i32 = @as(i32, loc_seg[c]);
+  var k: i32 = @as(i32, loc_seg[c + 1]);
+  while (k > k0) {
+    k -= 1;
+    const pr: u32 = loc_pair[@as(u16, k)];
+    var d: u16 = @as(u16, pr & 0xFFFF);
+    var sx: u16 = @as(u16, pr >> 16);
+    d >>= 2;                                     // byte offsets (outside @map: a plain shift, not on the hot path)
+    sx >>= 2;
+    if (VAL) {
+      const t: f32 = loc_val[@as(u16, k)] * pk_ptr[d];
+      pk_ptr[sx] += t;
+    } else {
+      pk_ptr[sx] += pk_ptr[d];
+    }
+  }
+}
+
+// what does not change between solves of one matrix: the role and the piece counts
+var inited: bool = false;
+fn init_once() void {
+  px = layout_mod.get_x_coord();
+  py = layout_mod.get_y_coord();
+  y_tail_ptr = @ptrcast([*]f32, &y_local[MAX_Y - 1]);
+  yh_tail_ptr = @ptrcast([*]f16, &yh_last);
+  y_src16 = @ptrcast([*]u16, &y_local);
+  select_role();
+  set_pack_zero();
+  n_row = 0;
+  n_col = 0;
+  var r: u16 = 0;
+  while (r < NR) : (r += 1) {
+    n_row += @as(u16, q_row[r]);
+    n_col += @as(u16, q_col[r]);
+  }
+  n_row_s = n_row;
+  n_col_s = n_col;
+  if (PCA) {
+    if (MR) {
+      n_own = @as(u16, x_seg[n_row]);     // MIRROR: the samples homed here (x homes; their outputs are w_out)
+    } else {
+      n_own = @as(u16, y_seg[n_col]);     // the outputs homed here = the samples (same homes: word j in, word j out)
+    }
+  }
+  inited = true;
+}
+
+// host entry point, once after the tables are loaded (TRIM builds; the first solve does it otherwise)
+fn dld_init() void {
+  init_once();
+  sys_mod.unblock_cmd_stream();
+}
+
+// dld_iter, at the end of a solve on this PE: its result words become sigma * (result - theta * input). Three
+// separately rounded f32 operations (the host's check repeats them).
+fn iter_step() void {
+  if (MR) {                              // MIRROR: the results are in w_out, MAX_X words (the x homes' slots)
+    var i: u16 = 0;
+    while (i < MAX_X) : (i += 1) {
+      var xv: f32 = x_local[i];
+      if (bk > 0) {
+        xv = w_out[wprev + i];
+      }
+      const t: f32 = it_theta * xv;
+      const u: f32 = w_out[woff + i] - t;
+      w_out[woff + i] = it_sigma * u;
+    }
+    return;
+  }
+  var j: u16 = 0;
+  while (j < MAX_Y) : (j += 1) {
+    var xv: f32 = x_local[j];
+    if (bk > 0) {
+      xv = y_local[yprev + j];
+    }
+    const t: f32 = it_theta * xv;
+    const u: f32 = y_local[yoff + j] - t;
+    y_local[yoff + j] = it_sigma * u;
+  }
+}
+
+// host entry point: m solves in one launch, each one on the result of the one before (see it_on above). The two
+// f32 parameters arrive as 16-bit halves. 1 <= m <= NB; f32 I/O, same homes (MAX_X == MAX_Y).
+fn dld_iter(m: u16, s_lo: u16, s_hi: u16, t_lo: u16, t_hi: u16) void {
+  timestamp.enable_tsc();
+  stamp(0);
+  it_on = true;
+  it_sigma = @bitcast(f32, @as(u32, s_lo) | (@as(u32, s_hi) << 16));
+  it_theta = @bitcast(f32, @as(u32, t_lo) | (@as(u32, t_hi) << 16));
+  bk = 0;
+  bn = m;
+  xoff = 0;
+  if (MR) {
+    yoff = 0;
+    woff = (m - 1) * MAX_X;
+    wprev = 0;
+  } else {
+    yoff = (m - 1) * MAX_Y;
+    yprev = 0;
+  }
+  solve_begin(true);
+}
+
+// host entry point: one solve
+fn dld_solve() void {
+  timestamp.enable_tsc();
+  stamp(0);
+  if (XH_ON) {
+    @fh2s(xh_dst_dsd, xh_src_dsd);       // the b~ values homed here, f16 -> f32 (the H2D wrote x_half)
+  }
+  it_on = false;
+  bk = 0;
+  bn = 1;
+  xoff = 0;
+  yoff = 0;
+  woff = 0;
+  solve_begin(true);
+}
+
+// host entry point: NB solves, one after the other, for the NB right-hand sides in x_local; the results are in
+// y_local in the same order. One H2D, one launch and one D2H for all of them: a transfer has a fixed cost of
+// 0.1-0.2 ms that small transfers (the fused operator: 1.6 MB each way) pay once per call.
+fn dld_batch() void {
+  timestamp.enable_tsc();
+  stamp(0);
+  it_on = false;
+  bk = 0;
+  bn = NB;
+  xoff = 0;
+  yoff = 0;
+  woff = 0;
+  solve_begin(true);
+}
+
+// the start of a solve on this PE: from the launch (first), or after the solve before it in a batch
+noinline fn solve_begin(first: bool) void {
+  if (TRIM == 0 or !inited) {
+    init_once();
+  }
+  if (PCA) {
+    n_row = n_row_s;                     // an all-reduce pass of a PCA step set them to 1
+    n_col = n_col_s;
+  }
+  // TRIM: a row buffer that is not zeroed by its pack starts as zeros and every send on it clears it again
+  // (AUTOZERO), so there is nothing to clear here; z is cleared at the end of the solve instead
+  if (TRIM == 0 and !pack_zero) {
+    @fmovs(buf0_dsd, 0.0);
+    @fmovs(buf1_dsd, 0.0);
+  }
+  n_pack = 0;
+  s1_next = 0;
+  s1_fin = 0;
+  s2_next = 0;
+  c_row = 0;
+  c_col = 0;
+  col_applied = 0;
+  s1_busy = false;
+  s2_busy = false;
+  col_busy = false;
+  bc_busy = false;
+  bc_pending = false;
+  bc_done_n = 0;
+  prof_reset();
+  ev(14, 0);
+  ts_r = 0;
+  ts_row_end = @as(u16, q_row[0]);
+  ts_col_end = @as(u16, q_col[0]);
+  if (TRIM == 0) {
+    @fmovs(z_dsd, 0.0);
+  }
+  finished = false;
+  if (GO_ON) {
+    if (first) {
+      go_arm();
+      return;
+    }
+  }
+  if (first and (ALIGN != 0 or ALIGNX != 0)) {
+    align_arm();
+  }
+  @activate(progress_id);
+}
+
+// ---------------- PCA on the wafer (NPC > 0; see the declarations of pcs .. n_col_s) ----------------
+fn pca_now() u32 {
+  timestamp.get_timestamp(&tsc_tmp);
+  return @as(u32, tsc_tmp[0]) | (@as(u32, tsc_tmp[1]) << 16);
+}
+
+// the cycles since the last tick go to pca_cyc[slot]
+noinline fn pca_tick(slot: u16) void {
+  const now: u32 = pca_now();
+  var el: u32 = 0;
+  if (now >= pca_t) {
+    el = now - pca_t;
+  } else {
+    el = now + (0xFFFFFFFF - pca_t) + 1;          // the low 32 bits of the clock wrapped
+  }
+  pca_cyc[slot] += el;
+  pca_t = now;
+}
+
+// pack of an all-reduce pass into the row buffer pk_ptr (all B words written: nothing to clear first). Pass 1: this
+// PE's partial sums over its samples (y = the solve's output, or x itself for pca_project); pass 2: R_px. Every
+// product is rounded before its add (separate statements), as the host's emulation does.
+fn ar_pack() void {
+  const B: u16 = ar_B;
+  const lo: u16 = pca_lo;
+  const nf: u16 = pca_nf - pca_lo;               // coefficients in this all-reduce (slots lo .. pca_nf - 1)
+  const pkB = @set_dsd_length(pk_dsd, B);
+  if (pca_state == 2) {
+    if (lz_bc) {
+      @fmovs(pkB, 0.0);
+      const o2: u16 = px * LZ_L;
+      if (o2 < B) {
+        const n2: u16 = if (B - o2 < LZ_L) B - o2 else LZ_L;
+        @fmovs(@set_dsd_length(@increment_dsd_offset(pk_dsd, @as(i16, o2), f32), n2), @set_dsd_length(lzs_dsd, n2));
+      }
+      return;
+    }
+    @fmovs(pkB, @set_dsd_length(gv_dsd, B));
+    return;
+  }
+  // (all-reduce B of a Lanczos step: the vector is x_local = w, pca_src_x is set)
+  @fmovs(pkB, 0.0);
+  if (lz_bc) {                                     // Ritz broadcast: PE (lz_col, r) puts its slice at r * LZ_L
+    if (px == lz_col) {
+      var t: u16 = 0;
+      var o: u16 = py * LZ_L;
+      while (t < LZ_L and o < B) : (t += 1) {
+        pk_ptr[o] = lz_in[t];
+        o += 1;
+      }
+    }
+    return;
+  }
+  // the products with the stored vectors: one @fmuls into the scratch (rounded), one @fadds onto the partial sums
+  const pkv = @set_dsd_length(@increment_dsd_offset(pk_dsd, 1, f32), if (nf > 0) nf else 1);
+  const scr = @set_dsd_length(buf1_dsd, if (nf > 0) nf else 1);
+  var pcj = @set_dsd_length(@increment_dsd_offset(pcs_dsd, @as(i16, lo * SMP), f32), if (nf > 0) nf else 1);
+  var j: u16 = 0;
+  while (j < n_own) : (j += 1) {
+    const xv: f32 = x_local[j];
+    var yv: f32 = xv;
+    if (!pca_src_x) {
+      yv = if (MR) w_out[j] else y_local[j];
+    }
+    pk_ptr[0] += yv;
+    if (nf > 0) {
+      @fmuls(scr, pcj, yv);
+      @fadds(pkv, pkv, scr);
+    }
+    pcj = @increment_dsd_offset(pcj, 1, f32);      // sample j + 1: the next word of every component
+    const yy: f32 = yv * yv;
+    pk_ptr[1 + nf] += yy;
+    const xy: f32 = xv * yv;
+    pk_ptr[2 + nf] += xy;
+    const xx: f32 = xv * xv;
+    pk_ptr[3 + nf] += xx;
+  }
+  if (nf > 0) {
+    @fmovs(scr, 0.0);                            // buf1 back to zeros
+  }
+}
+
+// the reduced vector of a pass arrived (column multicast; the diagonal PE: its own reduced piece)
+// buf: the received vector, as the call sites pass it (they are as before the DSD loops: a DSD assignment in s2_done /
+// col_done cost the solve itself 210 cycles on the S = 8 simulator). Its DSD, set here: the diagonal takes its own
+// reduced piece from s2_done (pk), the others the column receive of col_done (piece c_col - 1: 0 in a pass)
+noinline fn ar_take(buf: [*]f32) void {
+  var rx: mem1d_dsd = buf2_dsd;
+  if (is_root) {
+    rx = pk_dsd;
+  } else if (COLBUF > 1 and ((c_col - 1) & 1) == 1) {
+    rx = buf3_dsd;
+  }
+  if (lz_bc) {
+    if (pca_state == 1) {                          // pass 1 of a broadcast: keep this PE column's slice
+      @fmovs(lzs_dsd, 0.0);
+      const o: u16 = px * LZ_L;
+      if (o < ar_B) {
+        const n: u16 = if (ar_B - o < LZ_L) ar_B - o else LZ_L;
+        @fmovs(@set_dsd_length(lzs_dsd, n), @set_dsd_length(@increment_dsd_offset(rx, @as(i16, o), f32), n));
+      }
+    } else {
+      lz_combine();                                // pass 2: the whole broadcast vector is in the received buffer
+    }
+    return;
+  }
+  @fmovs(@set_dsd_length(gv_dsd, ar_B), @set_dsd_length(rx, ar_B));
+}
+
+// one all-reduce pass as a one-piece solve on the solve's routes (every stream is consumed in order with fixed
+// lengths, so a PE may start it while a neighbour is still in the solve or the pass before)
+noinline fn ar_begin() void {
+  if (!inited) {
+    init_once();
+  }
+  ar_on = true;
+  if (pca_state == 2) {
+    ev(14, 4);
+  } else {
+    ev(14, 3);
+  }
+  n_row = 1;
+  n_col = 1;
+  n_pack = 0;
+  s1_next = 0;
+  s1_fin = 0;
+  s2_next = 0;
+  c_row = 0;
+  c_col = 0;
+  col_applied = 0;
+  s1_busy = false;
+  s2_busy = false;
+  col_busy = false;
+  bc_busy = false;
+  bc_pending = false;
+  bc_done_n = 0;
+  ts_r = NR;                                       // no per-round stamps in a pass
+  finished = false;
+  @activate(progress_id);
+}
+
+// x <- (y - mean - Sum_i (y . v_i) v_i) / ||that||  on this PE's samples, from the total in gv
+fn pca_apply() void {
+  const lo: u16 = pca_lo;
+  const nf: u16 = pca_nf - pca_lo;
+  const s: f32 = gv[0];
+  const mean: f32 = s * pca_cfg[0];
+  const sm: f32 = s * mean;
+  var nrm2: f32 = gv[1 + nf] - sm;
+  const nf1: u16 = if (nf > 0) nf else 1;
+  const gc = @set_dsd_length(@increment_dsd_offset(gv_dsd, 1, f32), nf1);
+  const scr = @set_dsd_length(buf1_dsd, nf1);
+  if (nf > 0) {
+    @fmuls(scr, gc, gc);                         // c_i * c_i, rounded (the chain below keeps the order)
+  }
+  var i: u16 = 0;
+  while (i < nf) : (i += 1) {
+    nrm2 = nrm2 - buf1[i];
+  }
+  var nrm: f32 = 0.0;
+  if (nrm2 > 0.0) {
+    nrm = math.sqrt_f32(nrm2);
+  }
+  var inv: f32 = 0.0;
+  if (nrm > 0.0) {
+    inv = 1.0 / nrm;
+  }
+  if (pca_nonorm) {
+    inv = 1.0;
+  }
+  var pcj = @set_dsd_length(@increment_dsd_offset(pcs_dsd, @as(i16, lo * SMP), f32), nf1);
+  var j: u16 = 0;
+  while (j < n_own) : (j += 1) {
+    var v: f32 = x_local[j];
+    if (!pca_src_x) {
+      v = if (MR) w_out[j] else y_local[j];
+    }
+    v = v - mean;
+    if (nf > 0) {
+      @fmuls(scr, gc, pcj);                      // c_k * v_k[j], rounded; subtracted in k order below
+    }
+    pcj = @increment_dsd_offset(pcj, 1, f32);
+    var k: u16 = 0;
+    while (k < nf) : (k += 1) {
+      v = v - buf1[k];
+    }
+    x_local[j] = v * inv;
+  }
+  if (nf > 0) {
+    @fmovs(scr, 0.0);                            // buf1 back to zeros
+  }
+  var rq: f32 = 0.0;
+  if (gv[3 + nf] > 0.0) {
+    rq = gv[2 + nf] / gv[3 + nf];
+  }
+  if (pca_nonorm) {
+    lz_alpha = rq;                               // all-reduce A of a Lanczos step: alpha_j = q_j . K q_j
+    return;
+  }
+  if (pca_k < PCA_H) {
+    const h: u16 = 4 * pca_k;
+    if (lz_second) {
+      // Lanczos, after all-reduce B: alpha_j (+ the second pass's coefficient on q_j), beta_j, that coefficient
+      const c2: f32 = gv[nf];                    // w . q_j (q_j is slot nf - 1: gv[1 + nf - 1])
+      const a2: f32 = lz_alpha + c2;
+      pca_hist[h] = a2;
+      pca_hist[h + 1] = nrm;
+      pca_hist[h + 2] = c2;
+    } else {
+      pca_hist[h] = rq;
+      pca_hist[h + 1] = nrm;
+      pca_hist[h + 2] = mean;
+    }
+    pca_hist[h + 3] = gv[1 + nf];
+  }
+}
+
+// called by schedule() when the solve or the pass in progress is complete on this PE
+fn pca_next() void {
+  if (pca_state == 0) {
+    pca_tick(0);
+    if (TRIM != 0) {
+      @fmovs(z_dsd, 0.0);
+    }
+    if (lz_on) {                                 // all-reduce A of a Lanczos step: q_{j-1}, q_j only
+      pca_lo = 0;
+      if (pca_nf > 2) {
+        pca_lo = pca_nf - 2;
+      }
+      ar_B = pca_nf - pca_lo + 4;
+    }
+    pca_state = 1;
+    ar_begin();
+    return;
+  }
+  if (pca_state == 1) {
+    pca_tick(1);
+    pca_state = 2;
+    ar_begin();
+    return;
+  }
+  pca_tick(2);
+  ar_on = false;
+  if (lz_bc) {
+    lz_bc = false;                               // the combination ran in pass 2's ar_take
+  } else if (lz_on and !lz_second) {
+    pca_nonorm = true;                           // Lanczos: w (not normalized), then all-reduce B on it
+    ev(14, 5);
+    pca_apply();
+    ev(14, 6);
+    pca_nonorm = false;
+    lz_second = true;
+    pca_src_x = true;
+    pca_lo = 0;                                  // all-reduce B: every basis vector
+    ar_B = pca_nf + 4;
+    pca_tick(3);
+    pca_state = 1;
+    ar_begin();
+    return;
+  } else {
+    ev(14, 5);
+    pca_apply();
+    ev(14, 6);
+    lz_second = false;
+    if (lz_on) {
+      if (pca_nf < NPCN) {                         // Lanczos: q_{j+1} is the next basis vector
+        const base: u16 = pca_nf * SMP;
+        var j: u16 = 0;
+        while (j < n_own) : (j += 1) {
+          pcs[base + j] = x_local[j];
+        }
+        pca_nf += 1;
+        ar_B = pca_nf + 4;
+      }
+    }
+  }
+  pca_tick(3);
+  ev(14, 7);
+  pca_k += 1;
+  if (pca_k < pca_m) {
+    pca_state = 0;
+    pca_src_x = false;
+    solve_begin(false);
+    return;
+  }
+  pca_on = false;
+  finished = true;
+  ev(14, 15);
+  stamp(1);
+  sys_mod.unblock_cmd_stream();
+}
+
+noinline fn pca_setup(m: u16, nf: u16, src_x: bool) void {
+  timestamp.enable_tsc();
+  stamp(0);
+  prof_reset();
+  pca_on = true;
+  pca_m = m;
+  pca_k = 0;
+  pca_nf = nf;
+  ar_B = nf + 4;
+  pca_src_x = src_x;
+  lz_on = false;
+  lz_bc = false;
+  lz_second = false;
+  pca_nonorm = false;
+  pca_lo = 0;
+  pca_cyc[0] = 0;
+  pca_cyc[1] = 0;
+  pca_cyc[2] = 0;
+  pca_cyc[3] = 0;
+  pca_t = pca_now();
+}
+
+// host entry point: m power-iteration steps in one launch, each x <- normalize(Q K x) with Q = projection out of the
+// ones vector and the nf stored components (1 <= m <= 32, nf <= NPC, the same on every PE). x stays in x_local; the
+// per-step estimates are in pca_hist (any PE: the totals agree to the last bits)
+fn dld_pca(m: u16, nf: u16) void {
+  pca_setup(m, nf, false);
+  pca_state = 0;
+  it_on = false;
+  bk = 0;
+  bn = 1;
+  xoff = 0;
+  yoff = 0;
+  woff = 0;
+  solve_begin(true);
+}
+
+// host entry point: x <- normalize(Q x) without the operator (the start vector of a component: demeaned and deflated
+// here, not on the host)
+fn pca_project(nf: u16) void {
+  pca_setup(1, nf, true);
+  pca_state = 1;
+  ar_begin();
+}
+
+// Ritz combination: lz_out[t][j] = Sum_i S[i][t] * q_i[j] for the kb broadcast columns of S (buf[t * m + i])
+// (products S[i][t] * q_i[j] by one @fmuls into the scratch, summed in i order; S is in the buffer ar_take received)
+fn lz_combine() void {
+  const m1: u16 = if (lz_m > 0) lz_m else 1;
+  const scr = @set_dsd_length(buf1_dsd, m1);
+  var bt: mem1d_dsd = buf2_dsd;                  // the received buffer, as in ar_take
+  if (is_root) {
+    bt = pk_dsd;
+  } else if (COLBUF > 1 and ((c_col - 1) & 1) == 1) {
+    bt = buf3_dsd;
+  }
+  bt = @set_dsd_length(bt, m1);                  // column t of S: words t * m ..
+  var t: u16 = 0;
+  while (t < lz_kb) : (t += 1) {
+    var pcj = @set_dsd_length(pcs_dsd, m1);
+    var j: u16 = 0;
+    while (j < n_own) : (j += 1) {
+      if (lz_m > 0) {
+        @fmuls(scr, bt, pcj);
+      }
+      var acc: f32 = 0.0;
+      var i: u16 = 0;
+      while (i < lz_m) : (i += 1) {
+        acc += buf1[i];
+      }
+      lz_out[t * SMP + j] = acc;
+      pcj = @increment_dsd_offset(pcj, 1, f32);
+    }
+    bt = @increment_dsd_offset(bt, @as(i16, lz_m), f32);
+  }
+  if (lz_m > 0) {
+    @fmovs(scr, 0.0);                            // buf1 back to zeros
+  }
+}
+
+// host entry point: m Lanczos steps in one launch on the basis q_1 .. q_j0 already stored (slots 0 .. j0 - 1; x_local
+// = q_j0). Step k projects against j0 + k vectors and stores its result; j0 + m <= NPC. alpha, beta per step in
+// pca_hist (Rayleigh quotient, norm)
+fn dld_lanczos(m: u16, j0: u16) void {
+  pca_setup(m, j0, false);
+  lz_on = true;
+  pca_state = 0;
+  it_on = false;
+  bk = 0;
+  bn = 1;
+  xoff = 0;
+  yoff = 0;
+  woff = 0;
+  solve_begin(true);
+}
+
+// host entry point: kb Ritz vectors from an m-vector basis; the host wrote the kb columns of S (m * kb <= CHUNK
+// words, column t at t * m) as slices into lz_in of PE column col (PE (col, r): words r * LZ_L ..)
+fn lz_ritz(m: u16, kb: u16, col: u16) void {
+  pca_setup(1, 0, false);
+  lz_bc = true;
+  lz_m = m;
+  lz_kb = kb;
+  lz_col = col;
+  ar_B = m * kb;
+  pca_state = 1;
+  ar_begin();
+}
+
+// host entry point: keep x_local as stored component `slot` (projected out by later steps with nf > slot)
+fn pca_store(slot: u16) void {
+  if (!inited) {
+    init_once();
+  }
+  const base: u16 = slot * SMP;
+  var j: u16 = 0;
+  while (j < n_own) : (j += 1) {
+    pcs[base + j] = x_local[j];
+  }
+  sys_mod.unblock_cmd_stream();
+}
+
+comptime {
+  @bind_local_task(progress, progress_id);
+  @bind_local_task(s2_done,  s2_done_id);
+  @bind_local_task(s1_done,  s1_done_id);
+  @bind_local_task(col_done, col_done_id);
+  @bind_local_task(bc_done,  bc_done_id);
+  if (GO_ON) {
+    @bind_data_task(go_task, go_id);
+    if (@is_arch("wse3")) {
+      @initialize_queue(GO_oq, .{ .color = GO });
+    }
+    @initialize_queue(GO_iq, .{ .color = GO });
+  }
+
+  if (QR) {
+    if (@is_arch("wse3")) {
+      @initialize_queue(txC_oq, .{ .color = TXC_COL });
+      @initialize_queue(txL_oq, .{ .color = TXL_COL });
+      @initialize_queue(BC_oq,  .{ .color = BC });
+      @initialize_queue(dtxC_oq, .{ .color = D_TXC_COL });
+      @initialize_queue(dtxL_oq, .{ .color = D_TXL_COL });
+      @initialize_queue(dbc_oq,  .{ .color = DBC });
+    }
+    @initialize_queue(rxC_iq, .{ .color = RXC_COL });
+    @initialize_queue(rxL_iq, .{ .color = RXL_COL });
+    @initialize_queue(BC_iq,  .{ .color = BC });
+    @initialize_queue(drxC_iq, .{ .color = D_RXC_COL });
+    @initialize_queue(drxL_iq, .{ .color = D_RXL_COL });
+    @initialize_queue(dbc_iq,  .{ .color = DBC });
+  } else {
+    if (@is_arch("wse3")) {
+      @initialize_queue(C0_oq, .{ .color = C0 });
+      @initialize_queue(C1_oq, .{ .color = C1 });
+      @initialize_queue(L0_oq, .{ .color = L0 });
+      @initialize_queue(L1_oq, .{ .color = L1 });
+      @initialize_queue(BC_oq, .{ .color = BC });
+    }
+    @initialize_queue(C0_iq, .{ .color = C0 });
+    @initialize_queue(C1_iq, .{ .color = C1 });
+    @initialize_queue(L0_iq, .{ .color = L0 });
+    @initialize_queue(L1_iq, .{ .color = L1 });
+    @initialize_queue(BC_iq, .{ .color = BC });
+  }
+
+  @export_symbol(nz_slot_ptr,  "nz_slot");
+  // exported only when the build uses them (the same conditions as layout.csl's @export_name)
+  if (VAL) { @export_symbol(nz_val_ptr,   "nz_val"); }
+  @export_symbol(nz_seg_ptr,   "nz_seg");
+  if (VALP) { @export_symbol(nz_vseg_ptr,  "nz_vseg"); }
+  if (RP16 == 1) {
+    @export_symbol(red_pos16_ptr, "red_pos");
+  } else {
+    @export_symbol(red_pos_ptr,  "red_pos");
+  }
+  @export_symbol(red_seg_ptr,  "red_seg");
+  @export_symbol(len_row_ptr,  "len_row");
+  @export_symbol(len_col_ptr,  "len_col");
+  @export_symbol(need_ptr,     "need");
+  @export_symbol(q_row_ptr,    "q_row");
+  @export_symbol(q_col_ptr,    "q_col");
+  @export_symbol(loc_pair_ptr, "loc_pair");
+  if (VAL) { @export_symbol(loc_val_ptr,  "loc_val"); }
+  @export_symbol(loc_seg_ptr,  "loc_seg");
+  @export_symbol(x_local_ptr,  "x_local");
+  @export_symbol(x_pos_ptr,    "x_pos");
+  @export_symbol(x_seg_ptr,    "x_seg");
+  @export_symbol(y_pos_ptr,    "y_pos");
+  if (YDST != 0) { @export_symbol(y_dst_ptr, "y_dst"); }
+  @export_symbol(y_seg_ptr,    "y_seg");
+  if (MR) {
+    @export_symbol(need_d_ptr, "need_d");
+    @export_symbol(m_val_ptr,  "m_val");
+    @export_symbol(w_out_ptr,  "w_out");
+  }
+  @export_symbol(y_local_ptr,  "y_local");
+  if (YH_ON) { @export_symbol(y_half_ptr,   "y_half"); }
+  if (YP_ON) { @export_symbol(y_pack_ptr,   "y_pack"); }
+  @export_symbol(y_tail_ptr,   "y_tail");
+  if (YH_ON) { @export_symbol(yh_tail_ptr,  "yh_tail"); }
+  if (XH_ON) { @export_symbol(x_half_ptr,   "x_half"); }
+  @export_symbol(time_buf_ptr, "time_buf");
+  if (PROF > 0) { @export_symbol(prof_buf_ptr, "prof_buf"); @export_symbol(prof_window); }
+  @export_symbol(dld_solve);
+  if (BATCH) {
+    @export_symbol(dld_batch);
+    @export_symbol(dld_iter);
+  }
+  @export_symbol(dld_init);
+  if (PCA) {
+    @export_symbol(pcs_ptr,      "pcs");
+    @export_symbol(pca_cfg_ptr,  "pca_cfg");
+    @export_symbol(pca_hist_ptr, "pca_hist");
+    @export_symbol(pca_cyc_ptr,  "pca_cyc");
+    @export_symbol(dld_pca);
+    @export_symbol(pca_project);
+    @export_symbol(pca_store);
+    @export_symbol(lz_in_ptr,  "lz_in");
+    @export_symbol(lz_out_ptr, "lz_out");
+    @export_symbol(dld_lanczos);
+    @export_symbol(lz_ritz);
+  }
+}

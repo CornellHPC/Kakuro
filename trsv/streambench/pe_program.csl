@@ -1,0 +1,386 @@
+// pe_program.csl — streambench PE (see layout.csl).
+//
+// cfg (copied in by the host before arm()):
+//   [0] x0  [1] w  [2] y0  [3] h  [4] dy  [5] ny    region: columns x0..x0+w-1, rows y0 + j*dy + (0..h-1), j < ny
+//                                                 (dy = 0: one band of h rows)
+//   [6] L (words per PE per transfer)  [7] mode (0 echo, 1 ack, 2 push)  [8] reps (transfers in this test)
+// arm(): sets the region and posts the first receive (modes 0/1). Each receive of L words is followed by a send
+// (echo: the L words; ack: buf[0]); the next receive is posted when that send has left, until `reps` are done, so
+// no op is left pending between tests. push(): every PE of the region streams L words once.
+// stat: [0] receives done  [1] sends done  [2] arm() calls  [3] in region  [4] L  [5] mode  [6] reps done
+//       [7] XOR of the last received L words (checks the H2D stream without a D2H of the data)
+
+param memcpy_params;
+param N: u16;
+param h2d_color: color;
+param d2h_color: color;
+
+const sys_mod    = @import_module("<memcpy/memcpy>", memcpy_params);
+const layout_mod = @import_module("<layout>");
+const timestamp  = @import_module("<time>");
+
+// memcpy owns iq0, iq1, oq0, local tasks 27/28/30
+const h2d_iq: input_queue  = @get_input_queue(2);
+const d2h_oq: output_queue = @get_output_queue(2);
+const recv_done_id: local_task_id = @get_local_task_id(10);
+const send_done_id: local_task_id = @get_local_task_id(11);
+const ov_work_id:   local_task_id = @get_local_task_id(12);
+
+var buf  = @zeros([N]u32);
+var buf2 = @zeros([N]u32);          // second copy-mode target: an H2D that no D2H of buf depends on (pipe tests)
+var cfg  = @zeros([13]u32);        // [9..12]: the overlap tests (units, grain, words, kind)
+var stat = @zeros([8]u32);
+var buf_ptr:  [*]u32 = &buf;
+var buf2_ptr: [*]u32 = &buf2;
+var cfg_ptr:  [*]u32 = &cfg;
+var stat_ptr: [*]u32 = &stat;
+
+// ---- overlap tests: do copy H2D / D2H run at the link's rate while the PEs compute? ----
+// ostat: [0] cycles done  [1] sum of work cycles  [2] max  [3] min  [4] units  [5] launches held while busy
+//        [6] drains that waited  [7] unexpected states
+const OVN: u16 = 64;
+var ox0 = @zeros([OVN]u32);
+var ox1 = @zeros([OVN]u32);
+var oy0 = @zeros([OVN]u32);
+var oy1 = @zeros([OVN]u32);
+var ostat = @zeros([8]u32);
+var ox0_ptr: [*]u32 = &ox0;
+var ox1_ptr: [*]u32 = &ox1;
+var oy0_ptr: [*]u32 = &oy0;
+var oy1_ptr: [*]u32 = &oy1;
+var ostat_ptr: [*]u32 = &ostat;
+var ov_units: u32 = 0;
+var ov_grain: u32 = 0;
+var ov_L: u16 = 1;
+var ov_kind: u16 = 0;
+var ov_left: u32 = 0;
+var ov_slot: u16 = 0;
+var ov_busy: bool = false;
+var ov_pend: bool = false;
+var ov_pend_slot: u16 = 0;
+var ov_drain: bool = false;
+var ov_acc: f32 = 0.0;
+var ov_t0 = @zeros([timestamp.tsc_size_words]u16);
+var ov_t1 = @zeros([timestamp.tsc_size_words]u16);
+
+const buf_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{N} -> buf[i] });
+const in_dsd  = @get_dsd(fabin_dsd,  .{ .fabric_color = h2d_color, .extent = N, .input_queue = h2d_iq });
+const out_dsd = @get_dsd(fabout_dsd, .{ .fabric_color = d2h_color, .extent = N, .output_queue = d2h_oq });
+
+var L: u16 = 1;
+var mode: u16 = 0;
+var reps: u32 = 0;
+var in_roi: bool = false;
+// mode 3 (sink): receive cfg[6] words (u32, may exceed N) in chunks of up to N into buf, discarding them;
+// sync() holds this PE's command stream until the last chunk has landed (H2D ingress through a few entry PEs).
+var sink_left: u32 = 0;
+var sink_chunk: u16 = 0;
+var sink_done: bool = true;
+var sync_waiting: bool = false;
+// mode 2, queued pushes: a push() that arrives while the previous send is still leaving is counted and
+// issued from send_done (one async send per code site at a time)
+var sending: bool = false;
+var push_pending: u32 = 0;
+
+fn post_recv() void {
+  @mov32(@set_dsd_length(buf_dsd, L), @set_dsd_length(in_dsd, L), .{ .async = true, .activate = recv_done_id });
+}
+
+fn post_sink() void {
+  sink_chunk = N;
+  if (sink_left < @as(u32, N)) {
+    sink_chunk = @as(u16, sink_left);
+  }
+  @mov32(@set_dsd_length(buf_dsd, sink_chunk), @set_dsd_length(in_dsd, sink_chunk),
+         .{ .async = true, .activate = recv_done_id });
+}
+
+fn sink_received() void {
+  sink_left -= @as(u32, sink_chunk);
+  if (sink_left > 0) {
+    post_sink();
+  } else {
+    stat[0] += 1;
+    stat[6] += 1;
+    sink_done = true;
+    if (sync_waiting) {
+      sync_waiting = false;
+      sys_mod.unblock_cmd_stream();
+    }
+  }
+}
+
+fn post_send(n: u16) void {
+  @mov32(@set_dsd_length(out_dsd, n), @set_dsd_length(buf_dsd, n), .{ .async = true, .activate = send_done_id });
+}
+
+task recv_done() void {
+  if (mode == 3) {
+    sink_received();
+  } else {
+    stat[0] += 1;
+    var x: u32 = 0;
+    var i: u16 = 0;
+    while (i < L) : (i += 1) {
+      x ^= buf[i];
+    }
+    stat[7] = x;
+    if (mode == 0) {
+      post_send(L);
+    } else {
+      post_send(1);
+    }
+  }
+}
+
+task send_done() void {
+  stat[1] += 1;
+  stat[6] += 1;
+  if (mode == 2) {
+    if (push_pending > 0) {
+      push_pending -= 1;
+      post_send(L);
+    } else {
+      sending = false;
+    }
+  } else if (stat[6] < reps) {
+    post_recv();
+  }
+}
+
+fn set_roi() void {
+  const px: u32 = @as(u32, layout_mod.get_x_coord());
+  const py: u32 = @as(u32, layout_mod.get_y_coord());
+  const x0: u32 = cfg[0];
+  const w: u32 = cfg[1];
+  const y0: u32 = cfg[2];
+  const h: u32 = cfg[3];
+  const dy: u32 = cfg[4];
+  const ny: u32 = cfg[5];
+  in_roi = false;
+  if (px >= x0 and px < x0 + w and py >= y0) {
+    const off: u32 = py - y0;
+    if (dy == 0) {
+      in_roi = off < h;
+    } else {
+      const j: u32 = off / dy;
+      in_roi = (j < ny) and (off - j * dy < h);
+    }
+  }
+}
+
+fn arm() void {
+  set_roi();
+  mode = @as(u16, cfg[7]);
+  L = 1;
+  if (mode != 3) {
+    L = @as(u16, cfg[6]);
+  }
+  reps = cfg[8];
+  stat[2] += 1;
+  stat[3] = 0;
+  if (in_roi) {
+    stat[3] = 1;
+  }
+  stat[4] = @as(u32, L);
+  stat[5] = @as(u32, mode);
+  stat[6] = 0;
+  sink_done = true;
+  sync_waiting = false;
+  sending = false;
+  push_pending = 0;
+  if (in_roi and mode == 3 and cfg[6] > 0) {
+    sink_left = cfg[6];
+    sink_done = false;
+    post_sink();
+  }
+  if (in_roi and mode < 2 and reps > 0) {
+    post_recv();
+  }
+  sys_mod.unblock_cmd_stream();
+}
+
+// mode 3: return to the host only once this PE's sink has received everything
+fn sync() void {
+  if (sink_done) {
+    sys_mod.unblock_cmd_stream();
+  } else {
+    sync_waiting = true;
+  }
+}
+
+fn push() void {
+  if (in_roi and mode == 2) {
+    if (sending) {
+      push_pending += 1;
+    } else {
+      sending = true;
+      post_send(L);
+    }
+  }
+  sys_mod.unblock_cmd_stream();
+}
+
+fn touch() void {
+  sys_mod.unblock_cmd_stream();
+}
+
+fn ov_start(s: u16) void {
+  ov_slot = s;
+  ov_busy = true;
+  ov_left = ov_units;
+  timestamp.get_timestamp(&ov_t0);
+  @activate(ov_work_id);
+  if (ov_kind != 1) {
+    sys_mod.unblock_cmd_stream();          // the next command (an H2D into the other slot) may run while this works
+  }
+}
+
+fn ov_finish() void {
+  timestamp.get_timestamp(&ov_t1);
+  const a0: u32 = @as(u32, ov_t0[0]) | (@as(u32, ov_t0[1]) << 16);
+  const a1: u32 = @as(u32, ov_t1[0]) | (@as(u32, ov_t1[1]) << 16);
+  var d: u32 = 0;
+  if (a1 >= a0) {
+    d = a1 - a0;
+  } else {
+    d = (0xFFFFFFFF - a0) + a1 + 1;
+  }
+  ostat[0] += 1;
+  ostat[1] += d;
+  if (d > ostat[2]) {
+    ostat[2] = d;
+  }
+  if (d < ostat[3]) {
+    ostat[3] = d;
+  }
+  var i: u16 = 0;
+  if (ov_slot == 0) {
+    while (i < ov_L) : (i += 1) {
+      oy0[i] = ox0[i] ^ 0xA5A5A5A5;
+    }
+  } else {
+    while (i < ov_L) : (i += 1) {
+      oy1[i] = ox1[i] ^ 0xA5A5A5A5;
+    }
+  }
+  ov_busy = false;
+  if (ov_kind == 1) {
+    sys_mod.unblock_cmd_stream();
+  } else if (ov_kind == 2) {
+    if (in_roi) {                          // y out on the D2H stream (the host posted a streaming read)
+      i = 0;
+      if (ov_slot == 0) {
+        while (i < ov_L) : (i += 1) {
+          buf[i] = oy0[i];
+        }
+      } else {
+        while (i < ov_L) : (i += 1) {
+          buf[i] = oy1[i];
+        }
+      }
+      if (sending) {
+        push_pending += 1;
+      } else {
+        sending = true;
+        post_send(ov_L);
+      }
+    }
+  } else if (ov_pend) {
+    ov_pend = false;
+    ov_start(ov_pend_slot);                // its unblock, held since its launch arrived
+  } else if (ov_drain) {
+    ov_drain = false;
+    sys_mod.unblock_cmd_stream();
+  }
+}
+
+task ov_work() void {
+  var n: u32 = ov_left;
+  if (ov_grain > 0 and n > ov_grain) {
+    n = ov_grain;
+  }
+  var j: u32 = 0;
+  var a: f32 = ov_acc;
+  while (j < n) : (j += 1) {
+    a = a * 0.5 + 1.0;
+  }
+  ov_acc = a;
+  ov_left -= n;
+  if (ov_left > 0) {
+    @activate(ov_work_id);                 // a chain of short tasks: other tasks (memcpy's) run in between
+  } else {
+    ov_finish();
+  }
+}
+
+fn ovset() void {
+  set_roi();
+  ov_units = cfg[9];
+  ov_grain = cfg[10];
+  ov_L = @as(u16, cfg[11]);
+  ov_kind = @as(u16, cfg[12]);
+  var i: u16 = 0;
+  while (i < 8) : (i += 1) {
+    ostat[i] = 0;
+  }
+  ostat[3] = 0xFFFFFFFF;
+  ostat[4] = ov_units;
+  ov_busy = false;
+  ov_pend = false;
+  ov_drain = false;
+  mode = 2;                                // send_done: the push bookkeeping (kind 2)
+  sending = false;
+  push_pending = 0;
+  L = ov_L;
+  timestamp.enable_tsc();
+  sys_mod.unblock_cmd_stream();
+}
+
+fn ovgo(s: u16) void {
+  if (ov_busy) {
+    if (ov_pend) {
+      ostat[7] += 1;                       // cannot happen: the stream is held after a held launch
+    }
+    ov_pend = true;
+    ov_pend_slot = s;
+    ostat[5] += 1;
+  } else {
+    ov_start(s);
+  }
+}
+
+fn ovdrain() void {
+  if (ov_busy) {
+    ov_drain = true;
+    ostat[6] += 1;
+  } else {
+    sys_mod.unblock_cmd_stream();
+  }
+}
+
+comptime {
+  @bind_local_task(recv_done, recv_done_id);
+  @bind_local_task(send_done, send_done_id);
+  @bind_local_task(ov_work, ov_work_id);
+  @initialize_queue(h2d_iq, .{ .color = h2d_color });
+  if (@is_arch("wse3")) {
+    @initialize_queue(d2h_oq, .{ .color = d2h_color });
+  }
+  @export_symbol(buf_ptr,  "buf");
+  @export_symbol(buf2_ptr, "buf2");
+  @export_symbol(cfg_ptr,  "cfg");
+  @export_symbol(stat_ptr, "stat");
+  @export_symbol(arm);
+  @export_symbol(push);
+  @export_symbol(touch);
+  @export_symbol(ox0_ptr, "ox0");
+  @export_symbol(ox1_ptr, "ox1");
+  @export_symbol(oy0_ptr, "oy0");
+  @export_symbol(oy1_ptr, "oy1");
+  @export_symbol(ostat_ptr, "ostat");
+  @export_symbol(ovset);
+  @export_symbol(ovgo);
+  @export_symbol(ovdrain);
+  @export_symbol(sync);
+}

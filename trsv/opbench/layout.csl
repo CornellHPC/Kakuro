@@ -1,0 +1,66 @@
+// layout.csl — op-level microbenchmark on 3 x 3 PEs (see pe_program.csl). The unit under test is the centre
+// PE (1,1), which sees the same streams as a DLD leader / diagonal:
+//
+//              (1,0) north source: BC (column multicast), BCF (filtered multicast) or BCT (to a data task)
+//                |
+//  (0,1) ---SEG--> (1,1) <--LEAD--- (2,1)
+//                |
+//              (1,2) south sink: OUT from the centre, and BCF passing through the centre's router
+//
+// BCF carries a counter filter on the centre and the sink. A filter acts on the RAMP delivery only: the
+// centre takes 1 wavelet in FK while the sink still receives the stream it forwards to it (unfiltered at the
+// sink when FK_SINK = 0). memcpy owns colors 21-23, iq 0/1, oq 0.
+
+param NMAX: u16;
+param HAS_ZERO: u16;
+param HAS_IDX: u16;
+param FK: u16;           // filter period (1 of FK wavelets reaches the centre's CE)
+param FMAX: u16;         // filter max_counter (semantics probed on the simulator)
+param FINIT: u16;        // filter init_counter
+
+const SEG:  color = @get_color(0);
+const LEAD: color = @get_color(1);
+const BC:   color = @get_color(2);
+const OUT:  color = @get_color(3);
+const BCF:  color = @get_color(4);
+const BCT:  color = @get_color(5);   // column piece into a per-wavelet data task (mode 32)
+
+const memcpy = @import_module("<memcpy/get_params>", .{ .width = 3, .height = 3 });
+
+layout {
+  @set_rectangle(3, 3);
+  for (@range(i16, 3)) |px| {
+    for (@range(i16, 3)) |py| {
+      @set_tile_code(px, py, "pe_program.csl", .{
+        .memcpy_params = memcpy.get_params(px), .NMAX = NMAX, .HAS_ZERO = HAS_ZERO, .HAS_IDX = HAS_IDX,
+      });
+    }
+  }
+  @set_color_config(0, 1, SEG,  .{ .routes = .{ .rx = .{RAMP},  .tx = .{EAST} } });
+  @set_color_config(1, 1, SEG,  .{ .routes = .{ .rx = .{WEST},  .tx = .{RAMP} } });
+  @set_color_config(2, 1, LEAD, .{ .routes = .{ .rx = .{RAMP},  .tx = .{WEST} } });
+  @set_color_config(1, 1, LEAD, .{ .routes = .{ .rx = .{EAST},  .tx = .{RAMP} } });
+  @set_color_config(1, 0, BC,   .{ .routes = .{ .rx = .{RAMP},  .tx = .{SOUTH} } });
+  @set_color_config(1, 1, BC,   .{ .routes = .{ .rx = .{NORTH}, .tx = .{RAMP} } });
+  @set_color_config(1, 1, OUT,  .{ .routes = .{ .rx = .{RAMP},  .tx = .{SOUTH} } });
+  @set_color_config(1, 2, OUT,  .{ .routes = .{ .rx = .{NORTH}, .tx = .{RAMP} } });
+  @set_color_config(1, 0, BCF,  .{ .routes = .{ .rx = .{RAMP},  .tx = .{SOUTH} } });
+  @set_color_config(1, 1, BCF,  .{ .routes = .{ .rx = .{NORTH}, .tx = .{RAMP, SOUTH} },
+                                   .filter = .{ .kind = .{ .counter = true }, .count_data = true,
+                                                .init_counter = FINIT, .limit1 = FK, .max_counter = FMAX } });
+  @set_color_config(1, 2, BCF,  .{ .routes = .{ .rx = .{NORTH}, .tx = .{RAMP} } });
+  @set_color_config(1, 0, BCT,  .{ .routes = .{ .rx = .{RAMP},  .tx = .{SOUTH} } });
+  @set_color_config(1, 1, BCT,  .{ .routes = .{ .rx = .{NORTH}, .tx = .{RAMP} } });
+
+  @export_name("cfg",   [*]i32, true);
+  @export_name("buf",   [*]f32, true);
+  @export_name("buf2",  [*]f32, true);
+  @export_name("src",   [*]f32, true);
+  @export_name("slot",  [*]i32, true);
+  @export_name("pos",   [*]i32, true);
+  @export_name("seg",   [*]i32, true);
+  @export_name("times", [*]u32, true);
+  @export_name("pbuf",  [*]u32, true);
+  @export_name("acc",   [*]f32, true);
+  @export_name("run_bench", fn()void);
+}

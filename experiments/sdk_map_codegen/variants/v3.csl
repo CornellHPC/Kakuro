@@ -1,0 +1,4 @@
+fn spmv_scatter(row_idx: i32, col_idx: i32,
+                y: *[rows_per_PE]f32, x: *[cols_per_PE]f32) void {
+  (y.*)[@as(u16, row_idx)] += (x.*)[@as(u16, col_idx)];
+}

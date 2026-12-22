@@ -1,0 +1,55 @@
+MATRIX  name | rows | nnz(L) | levels | rows/level max / mean | in-degree max | factor
+MATRIX  parabolic_fem | 525,825 | 2,100,225 | 7 | 131,841 / 75,118 | 6 | IC(0) (pattern residual 4.2e-16, nnz(L) = nnz(tril A) = 2,100,225)
+MATRIX  apache2 | 715,176 | 2,766,523 | 664 | 2,372 / 1,077 | 3 | IC(0) (pattern residual 1.2e-16, nnz(L) = nnz(tril A) = 2,766,523)
+MATRIX  ecology2 | 999,999 | 2,997,995 | 1,999 | 1,000 / 500 | 2 | IC(0) (pattern residual 3.6e-16, nnz(L) = nnz(tril A) = 2,997,995)
+MATRIX  thermal2 | 1,228,045 | 4,904,179 | 1,239 | 207,967 / 991 | 9 | IC(0) (pattern residual 3.6e-16, nnz(L) = nnz(tril A) = 4,904,179)
+MATRIX  G3_circuit | 1,585,478 | 4,623,152 | 2,594 | 1,690 / 611 | 3 | IC(0) (pattern residual 1.6e-16, nnz(L) = nnz(tril A) = 4,623,152)
+MATRIX  lap2d:300 | 90,000 | 4,451,284 | 3,180 | 8,739 / 28 | 1,943 | SuperLU(COLAMD) U^T, fill
+MATRIX  lap2d:1000 | 1,000,000 | 71,930,571 | 12,350 | 99,109 / 81 | 7,633 | SuperLU(COLAMD) U^T, fill
+MATRIX  lap2d:1500 | 2,250,000 | 169,420,792 | 14,702 | 223,659 / 153 | 9,648 | SuperLU(COLAMD) U^T, fill
+MATRIX  ecology2+mc | 999,999 | 2,997,995 | 2 | 500,000 / 500,000 | 4 | IC(0), multicolour order (2 colours) (pattern residual 1.1e-17, nnz(L) = nnz(tril A) = 2,997,995)
+MATRIX  apache2+mc | 715,176 | 2,766,523 | 3 | 357,588 / 238,392 | 6 | IC(0), multicolour order (3 colours) (pattern residual 1.2e-16, nnz(L) = nnz(tril A) = 2,766,523)
+MATRIX  thermal2+mc | 1,228,045 | 4,904,179 | 7 | 292,177 / 175,435 | 9 | IC(0), multicolour order (7 colours) (pattern residual 3.6e-16, nnz(L) = nnz(tril A) = 4,904,179)
+MATRIX  G3_circuit+mc | 1,585,478 | 4,623,152 | 4 | 701,145 / 396,370 | 5 | IC(0), multicolour order (4 colours) (pattern residual 4.9e-18, nnz(L) = nnz(tril A) = 4,623,152)
+
+PLAN  name | classes | rounds | CHUNK | bytes/PE | MAX_CH | MAX_NNZ | MAX_SLOTS | MAX_LOC | accepts | fails | full plan | lane T (cycles) | ms @750MHz | P (cs3) | P1 path
+PLAN  parabolic_fem | cyclic | 7 | 1024 | 14,426 | 7 | 116 | 116 | 29 | yes | - | = gate | 35,704 | 0.048 | 15,432 | 6,594
+PLAN  parabolic_fem | place | 7 | 1024 | 13,722 | 7 | 83 | 80 | 1 | yes | - | = gate | 20,206 | 0.027 | 7,478 | 2,877
+PLAN  parabolic_fem | tail | 7 | 1024 | 14,426 | 7 | 116 | 116 | 29 | yes | - | = gate | 35,704 | 0.048 | 15,432 | 6,594
+PLAN  apache2 | cyclic | 664 | 1024 | 24,778 | 546 | 18 | 18 | 1 | yes | - | not run (host RAM) | 1,390,897 | 1.855 | n/a | 313,267
+PLAN  apache2 | place | 664 | 1024 | 31,810 | 530 | 594 | 462 | 3 | yes | - | not run (host RAM) | 703,511 | 0.938 | n/a | 9,949
+PLAN  apache2 | tail | 175 | 32 | 77,720 | 105 | 4,952 | 1,879 | 2,902 | NO | H2D nz_slot: MAX_NNZ S^2 < 2^31; bytes/PE <= mem budget; bytes/PE <= 49,152 SRAM | = gate | 3,095,673 | 4.128 | 1,351,606 | 62,177
+PLAN  ecology2 | cyclic | 1,999 | 512 | 35,018 | 1,245 | 8 | 8 | 1 | yes | - | not run (host RAM) | 4,143,434 | 5.525 | n/a | 953,306
+PLAN  ecology2 | place | 1,999 | 512 | 35,578 | 1,062 | 267 | 244 | 1 | yes | - | not run (host RAM) | 2,090,848 | 2.788 | n/a | 48,362
+PLAN  ecology2 | tail | 342 | 32 | 89,522 | 134 | 4,829 | 2,478 | 3,908 | NO | H2D nz_slot: MAX_NNZ S^2 < 2^31; H2D loc_pair: MAX_LOC S^2 < 2^31; bytes/PE <= mem budget; bytes/PE <= 49,152 SRAM | = gate | 6,611,419 | 8.815 | 2,689,837 | 74,016
+PLAN  thermal2 | cyclic | 1,238 | 1024 | 29,326 | 680 | 22 | 22 | 6 | yes | - | not run (host RAM) | 3,013,208 | 4.018 | n/a | 658,624
+PLAN  thermal2 | place | 1,239 | 512 | 35,580 | 702 | 949 | 797 | 3 | yes | - | not run (host RAM) | 1,259,283 | 1.679 | n/a | 11,148
+PLAN  thermal2 | tail | 317 | 512 | 30,332 | 299 | 231 | 141 | 1,824 | yes | - | not run (host RAM) | 1,359,012 | 1.812 | n/a | 161,227
+PLAN  G3_circuit | cyclic | 2,593 | 32 | 47,016 | 1,683 | 603 | 603 | 5 | NO | bytes/PE <= mem budget | not run (host RAM) | 6,158,073 | 8.211 | n/a | 1,485,519
+PLAN  G3_circuit | tail | 121 | 32 | 131,486 | 177 | 7,074 | 3,782 | 5,952 | NO | H2D nz_slot: MAX_NNZ S^2 < 2^31; H2D red_pos: MAX_SLOTS S^2 < 2^31; H2D loc_pair: MAX_LOC S^2 < 2^31; bytes/PE <= mem budget; bytes/PE <= 49,152 SRAM | = gate | 4,398,717 | 5.865 | 1,553,364 | 59,740
+PLAN  lap2d:300 | cyclic | 3,180 | 1024 | 27,152 | 59 | 27 | 25 | 1 | yes | - | not run (host RAM) | 3,353,130 | 4.471 | 621,635 | 98,291
+PLAN  lap2d:300 | cyclic_native | 3,180 | 1024 | 28,350 | 58 | 118 | 106 | 1 | yes | - | not run (host RAM) | n/a | n/a | n/a | n/a
+PLAN  lap2d:300 | tail | 93 | 32 | 59,238 | 25 | 6,012 | 80 | 1,085 | NO | H2D nz_slot: MAX_NNZ S^2 < 2^31; bytes/PE <= mem budget; bytes/PE <= 49,152 SRAM | = gate | 2,424,886 | 3.233 | 2,063,366 | 52,796
+PLAN  lap2d:300 | tail_native | 90 | 32 | 59,252 | 25 | 6,006 | 95 | 1,083 | NO | H2D nz_slot: MAX_NNZ S^2 < 2^31; bytes/PE <= mem budget; bytes/PE <= 49,152 SRAM | = gate | n/a | n/a | n/a | n/a
+PLAN  lap2d:1000 | cyclic | 12,350 | 32 | 58,846 | 280 | 294 | 228 | 3 | NO | H2D q_row: NR S^2 < 2^31; bytes/PE <= mem budget; bytes/PE <= 49,152 SRAM | not run (host RAM) | 13,113,883 | 17.485 | n/a | 354,839
+PLAN  lap2d:1000 | tail | 185 | 32 | 655,114 | 152 | 76,751 | 360 | 4,319 | NO | H2D nz_slot: MAX_NNZ S^2 < 2^31; H2D loc_pair: MAX_LOC S^2 < 2^31; MAX_NNZ <= 65535; bytes/PE <= mem budget; bytes/PE <= 49,152 SRAM | not run (host RAM) | 23,123,854 | 30.832 | n/a | 69,918
+PLAN  lap2d:1500 | cyclic | 14,702 | 32 | 75,964 | 461 | 675 | 521 | 1 | NO | H2D q_row: NR S^2 < 2^31; bytes/PE <= mem budget; bytes/PE <= 49,152 SRAM | not run (host RAM) | n/a | n/a | n/a | n/a
+PLAN  lap2d:1500 | tail | 254 | 32 | 1,521,826 | 263 | 182,442 | 616 | 6,514 | NO | H2D nz_slot: MAX_NNZ S^2 < 2^31; H2D loc_pair: MAX_LOC S^2 < 2^31; MAX_NNZ <= 65535; bytes/PE <= mem budget; bytes/PE <= 49,152 SRAM | not run (host RAM) | n/a | n/a | n/a | n/a
+PLAN  ecology2+mc | tail | 2 | 1024 | 19,430 | 2 | 500 | 500 | 1 | yes | - | = gate | 23,359 | 0.031 | 15,924 | 1,381
+PLAN  apache2+mc | tail | 3 | 1024 | 18,160 | 3 | 407 | 407 | 1 | yes | - | = gate | 24,486 | 0.033 | 14,188 | 2,458
+PLAN  thermal2+mc | tail | 7 | 1024 | 12,906 | 7 | 20 | 20 | 4 | yes | - | = gate | 36,520 | 0.049 | 13,383 | 6,545
+PLAN  G3_circuit+mc | tail | 4 | 1024 | 13,236 | 4 | 52 | 51 | 2 | yes | - | = gate | 28,615 | 0.038 | 11,925 | 4,369
+
+CPU  name | scipy f64 ms | scipy f32 ms | serial C f64 / f32 ms | level numpy f64 / f32 ms | machine
+CPU  parabolic_fem | 36.09 | 37.46 (float32) | 0.89 / 0.90 | 4.91 / 4.54 | Apple M3 Pro
+CPU  apache2 | 44.50 | 43.85 (float32) | 3.70 / 3.38 | 8.58 / 9.50 | Apple M3 Pro
+CPU  ecology2 | 54.96 | 52.52 (float32) | 5.29 / 4.77 | 12.10 / 13.01 | Apple M3 Pro
+CPU  thermal2 | 128.72 | 129.90 (float32) | 6.44 / 6.31 | 17.13 / 16.37 | Apple M3 Pro
+CPU  G3_circuit | 88.70 | 84.07 (float32) | 7.80 / 7.02 | 18.45 / 19.51 | Apple M3 Pro
+CPU  lap2d:300 | 49.32 | 46.40 (float32) | 3.44 / 3.08 | 12.67 / 12.29 | Apple M3 Pro
+CPU  lap2d:1000 | 1008.54 | 735.29 (float32) | 62.69 / 56.44 | 231.28 / 123.88 | Apple M3 Pro
+CPU  lap2d:1500 | 2344.33 | 1627.99 (float32) | 154.35 / 136.40 | 379.18 / 291.68 | Apple M3 Pro
+CPU  ecology2+mc | 49.79 | 59.63 (float32) | 1.20 / 1.11 | 6.49 / 6.11 | Apple M3 Pro
+CPU  apache2+mc | 46.96 | 53.18 (float32) | 1.02 / 1.02 | 5.89 / 7.25 | Apple M3 Pro
+CPU  thermal2+mc | 120.07 | 130.14 (float32) | 4.53 / 4.28 | 16.64 / 14.31 | Apple M3 Pro
+CPU  G3_circuit+mc | 90.25 | 108.70 (float32) | 2.39 / 2.07 | 12.78 / 11.82 | Apple M3 Pro

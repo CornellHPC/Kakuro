@@ -1,0 +1,101 @@
+{
+ "note": "The general factors' L files (prep.py; the input of base_pm.py / cpu.py on the GPU / CPU side), from the prep directory whose <name>_A.npz is byte-identical to the wafer build's matrix file (A_matches_wafer_build).",
+ "factors": {
+  "G3_circuit+mc": {
+   "L_file": "G3_circuit+mc_L.npz",
+   "L_bytes": 11335826,
+   "L_sha256": "e363a293015776e28df950f8b1a5baf9a5983b0d063b636451425cfa1ebb75a1",
+   "A_sha256": "d7c3a9c46afdeedfdaa0f2aa4a427248424564929863d50e11271008e166ca5f",
+   "A_matches_wafer_build": true,
+   "extra_files": {
+    "_d.npy": "aaeb8525b946946d824aa1cdc5d81104e4190c39a4a3aee10570c82040ad329f",
+    "_perm.npy": "c99d42fb6d28d94e320b070a8e5189d0196a9e9fa32e831d3a12338fb5b73139",
+    "_cutoffs.npy": "22d1bed1b3db6551b43b8f3038ce0191294c6bcce5521ccacf457b032fbbbba7"
+   }
+  },
+  "apache2": {
+   "L_file": "apache2_L.npz",
+   "L_bytes": 6385452,
+   "L_sha256": "ed69c26956a6d3d752125457851dd9da66fed8d10d9bed18fe74578c788e1798",
+   "A_sha256": "571ba9787fbf6767e5c4b925ed27cbf1c2aa8e6b3a56956c477f8fd7bb5e3692",
+   "A_matches_wafer_build": true,
+   "extra_files": {
+    "_d.npy": "078f8088bf6cdf7bb48eae846263b17587a732c8052a84b80bf17780a8d0f486",
+    "_perm.npy": "c6ea6c30cd54b0c0414a7b16a78f041191a19e8a5fa11791d700e319a05b568e",
+    "_cutoffs.npy": "807bf05f7dbca2a4b66fb303f70cc3c2641a06516e7b7be1351148feb816ebab"
+   }
+  },
+  "apache2+mc": {
+   "L_file": "apache2+mc_L.npz",
+   "L_bytes": 5997361,
+   "L_sha256": "9e10eeeff0b241e7dfe8b17c7f2ee7f2493f169d15a8d1466d0e9d33795c7d07",
+   "A_sha256": "81dddf5fb077b725d2f1c480565435dd6d6ca821970bd054e10e7a0a64f5b0bc",
+   "A_matches_wafer_build": true,
+   "extra_files": {
+    "_d.npy": "35f8e3098a44d0cbc3d311121e933c41ff18820092c9c185064e958b3c3031fd",
+    "_perm.npy": "266d9eb85883da1a91ed4090980f351c295e51a71d93c2635df7d1e886b18329",
+    "_cutoffs.npy": "1efeb04e5124f5d3c6d0a0d659a400682d3939224460e75d86de17ede2ece307"
+   }
+  },
+  "ecology2+mc": {
+   "L_file": "ecology2+mc_L.npz",
+   "L_bytes": 6240844,
+   "L_sha256": "657af9fff4bb95a9007f843a5a3c18f276a6e0bf519cf3c9b1666fc34e13c097",
+   "A_sha256": "f76db40525dc547dd11fd3e15bf65b890f0fc2da959a3dbd1d830dfd2b4aec55",
+   "A_matches_wafer_build": true,
+   "extra_files": {
+    "_d.npy": "d4b936a3fde9d962eb7487550c6d79a3bc02faa2d05387aee12d4478201078a9",
+    "_perm.npy": "f31057775dc147b508d7508ef32b51976e1469c106d897126c97a39227434ba7",
+    "_cutoffs.npy": "8723db8f37b82c37b0d2ca066707e04f2a442cb965f41df5509e11a6e25ca3f4"
+   }
+  },
+  "lap2d_300": {
+   "L_file": "lap2d_300_L.npz",
+   "L_bytes": 35937391,
+   "L_sha256": "b8e1e1f3778c77ba047cee9eef4d946649326f841ecba5c36acd1a8a6121c96e",
+   "A_sha256": "5b989666c899e9c4a6a5d6f7f32e1da503d550f97cbb7056a618b71cc73d4280",
+   "A_matches_wafer_build": true,
+   "extra_files": {
+    "_d.npy": "9df00f75ff2b0234add234a98e614674aca6835e7eb009352a6f8afc4dbc6029",
+    "_perm.npy": "601195ed47a7d64b611bbb2b39ea2882998c12ed734f684dab3552b4efefe3c7",
+    "_cutoffs.npy": "2cbeec89b8e930fda144045791a93699bec2ec956ac71872c422830c453dc370"
+   }
+  },
+  "parabolic_fem": {
+   "L_file": "parabolic_fem_L.npz",
+   "L_bytes": 6795453,
+   "L_sha256": "9b3df6739d082d48285c3fe78fee7ef3ca3a31ec297d9012c385a7e47964f98b",
+   "A_sha256": "fc91320a8e257d70b9ae1e881f244388a7bacbdcad31700e1c092c82a69a1c43",
+   "A_matches_wafer_build": true,
+   "extra_files": {
+    "_d.npy": "d8b573b48e352e008161027420c868f2e9f9bcba095036a624fe5ae20e215cba",
+    "_perm.npy": "9967677fc12737686e457df806d6e3ea80e2e8358c4596f2e1ae82dbe30cd3a9",
+    "_cutoffs.npy": "6a9877b68f7e39e7dde65ea4f522a3a3a9f56915f9cfc35c3e27ee685090be50"
+   }
+  },
+  "thermal2": {
+   "L_file": "thermal2_L.npz",
+   "L_bytes": 46938115,
+   "L_sha256": "3d30bff73679fd5a14c452e073c70c6cfa59a5d842ae42ac56fc2d52831cb09b",
+   "A_sha256": "ae67d0d0e38bae75aa79b07f444bc66077b8d5a9cc0d3a63651334b4853a5a69",
+   "A_matches_wafer_build": true,
+   "extra_files": {
+    "_d.npy": "a7bfe003ae97283f9af1aa2d51fb3716912668ad13478070531327a55f810eba",
+    "_perm.npy": "e523492d00cd91b43ee7267d54880ca7ccadb0f99583e9674649fe89da75d686",
+    "_cutoffs.npy": "31f9ca4076113024080631fe77e05fe54387487d2a18f43f3783e27f565ff752"
+   }
+  },
+  "thermal2+mc": {
+   "L_file": "thermal2+mc_L.npz",
+   "L_bytes": 49433032,
+   "L_sha256": "41599e8a1b794e079ed0cb6be5205ec7b9d898472ecceb4d15904c76dcc7647a",
+   "A_sha256": "9663ff832a66f559f1e88a2ee9a10660480004b2ae062d00ebd45dbbe06fffe8",
+   "A_matches_wafer_build": true,
+   "extra_files": {
+    "_d.npy": "c75ff4f5bf8d4ddec4eb8518f713e55530c911611917ce17820706220cb93017",
+    "_perm.npy": "969e3dd1619e8ec46ecc7af83ba2b76ffa64dfc6782ce013cf0a1f76e129ca1d",
+    "_cutoffs.npy": "66f1367e8c40925fcc3d9eba873475d09ecaff797d7727b47d9c4e2cd958e51a"
+   }
+  }
+ }
+}

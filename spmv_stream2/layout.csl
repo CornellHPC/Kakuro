@@ -1,0 +1,148 @@
+// layout.csl — spmv_stream2: spmv_stream (streaming x in / y out) with A PACKED to 16 bits per
+// nonzero and loadable two ways: copy mode (symbol a_words) or memcpy streaming (color a_color,
+// received by an async fabin -> memory move on every PE). See README.md.
+//
+// Multi-row x ingress (x_bands = XB > 1): columns are split into XB contiguous groups,
+// g(px) = px*XB / W, and group g's x is streamed into row r(g) = (2g+1)*H / (2*XB) (the centre of
+// row band g), one nonblocking memcpy call per group, so the groups enter through different rows
+// (and I/O channels) at once. Each column multicasts north and south from its entry row.
+// XB = 1 keeps the original row-0 ingress. The same g / r rule is in pe_program.csl (relay role) and
+// testing/stream_buffers.py (host ROIs): keep the three in sync.
+//
+// spmv_stream notes:
+// Same partition as cerebras/ (PE(px,py) holds A[py*R:(py+1)*R, px*C:(px+1)*C],
+// R = rows_per_PE, C = cols_per_PE). What changes is the I/O:
+//   x: the host streams x ONCE (memcpy streaming mode, color h2d) into row 0;
+//      PE(px,0) relays its C values onto x_color, which the routers multicast down
+//      column px (RAMP + SOUTH at every hop). Each PE runs a data task per x value
+//      and does that column's nonzeros as the value arrives (compute overlaps I/O).
+//   y: once a PE has all C values it joins the row reduce (fadds chain EAST, as in
+//      cerebras/). PE(W-1,py) adds the last partial into its y and sends it straight
+//      to the D2H stream (color d2h), so each PE row's y leaves as soon as that row
+//      is done. Nothing is copied into every PE and y never needs zeroing by the host.
+// SDK 2.10 (MEMCPY_IDS = 1, the default) takes the numeric color IDs; MEMCPY_IDS = 0 = the SDK 1.4.0 form (legacy).
+
+param W: i16;
+param H: i16;
+param num_rows: i32;   // unused on device; declared so out.json carries it to the driver
+param num_cols: i32;
+param max_nnz: i16;     // unused on device (packing bound); declared so out.json carries it to the driver
+param max_words: i16;   // packed A words per PE (2 entries per word), excluding the count word
+param row_bits: i16;    // bits of the row field in a 16-bit entry; the rest is the column gap
+param rows_per_PE: i16;
+param cols_per_PE: i16;
+param x_bands: i16;     // x ingress: column groups, each streamed into its own row (1 = all of x into row 0)
+
+// memcpy streaming colors (compile.py passes MEMCPYH2D_DATA_1_ID:2, MEMCPYH2D_DATA_2_ID:3,
+// MEMCPYD2H_DATA_1_ID:4)
+param MEMCPY_IDS: i16 = 1;
+param MEMCPYH2D_DATA_1_ID: i16;
+param MEMCPYH2D_DATA_2_ID: i16;
+param MEMCPYD2H_DATA_1_ID: i16;
+
+const h2d_color: color = @get_color(MEMCPYH2D_DATA_1_ID);
+const a_color:   color = @get_color(MEMCPYH2D_DATA_2_ID);   // A stream (every PE)
+const d2h_color: color = @get_color(MEMCPYD2H_DATA_1_ID);
+
+const reduce_A_color: color = @get_color(0);
+const reduce_B_color: color = @get_color(1);
+const x_color:        color = @get_color(5);   // x broadcast down each column
+
+const memcpy = @import_module("<memcpy/get_params>", if (MEMCPY_IDS == 1) .{
+  .width = W,
+  .height = H,
+  .MEMCPYH2D_1 = MEMCPYH2D_DATA_1_ID,
+  .MEMCPYH2D_2 = MEMCPYH2D_DATA_2_ID,
+  .MEMCPYD2H_1 = MEMCPYD2H_DATA_1_ID,
+} else .{
+  .width  = W,
+  .height = H,
+  .MEMCPYH2D_1 = h2d_color,
+  .MEMCPYH2D_2 = a_color,
+  .MEMCPYD2H_1 = d2h_color,
+});
+
+// entry row of column px's x (i32: (2g+1)*H reaches 36,270 at XB = 16, H = 1170)
+fn entry_row(px: i16) i16 {
+  if (x_bands == 1) return 0;
+  const g: i32 = (@as(i32, px) * @as(i32, x_bands)) / @as(i32, W);
+  return @as(i16, ((2 * g + 1) * @as(i32, H)) / (2 * @as(i32, x_bands)));
+}
+
+layout {
+  @set_rectangle(W, H);
+  @comptime_assert(x_bands >= 1 and x_bands <= W, "x_bands must be 1..W");
+
+  // x broadcast routes: the entry row injects from its RAMP and also delivers to itself; rows below
+  // it receive from NORTH and pass SOUTH, rows above receive from SOUTH and pass NORTH.
+  const RX_R_TX_R   = .{ .rx = .{RAMP},  .tx = .{RAMP} };
+  const RX_R_TX_RS  = .{ .rx = .{RAMP},  .tx = .{RAMP, SOUTH} };
+  const RX_R_TX_RN  = .{ .rx = .{RAMP},  .tx = .{RAMP, NORTH} };
+  const RX_R_TX_RNS = .{ .rx = .{RAMP},  .tx = .{RAMP, NORTH, SOUTH} };
+  const RX_N_TX_RS  = .{ .rx = .{NORTH}, .tx = .{RAMP, SOUTH} };
+  const RX_N_TX_R   = .{ .rx = .{NORTH}, .tx = .{RAMP} };
+  const RX_S_TX_RN  = .{ .rx = .{SOUTH}, .tx = .{RAMP, NORTH} };
+  const RX_S_TX_R   = .{ .rx = .{SOUTH}, .tx = .{RAMP} };
+
+  for (@range(i16, W)) |px| {
+    const er: i16 = entry_row(px);
+    @comptime_assert(er >= 0 and er < H, "entry row out of range");
+    for (@range(i16, H)) |py| {
+      // Roles (row 0 relay, column 0 / W-1 ends of the reduce) are decided at run
+      // time from the PE coordinates, so the only program variants are memcpy's
+      // per-column params x the two reduce-color parities.
+      if (px % 2 == 0) {
+        @set_tile_code(px, py, "pe_program.csl", .{
+          .memcpy_params   = memcpy.get_params(px),
+          .W = W, .H = H, .max_words = max_words, .row_bits = row_bits,
+          .rows_per_PE = rows_per_PE, .cols_per_PE = cols_per_PE, .x_bands = x_bands,
+          .reduce_rx_color = reduce_B_color, .reduce_tx_color = reduce_A_color,
+          .x_color = x_color, .h2d_color = h2d_color, .d2h_color = d2h_color, .a_color = a_color,
+        });
+        @set_color_config(px, py, reduce_A_color, .{ .routes = .{ .rx = .{RAMP}, .tx = .{EAST} } });
+        @set_color_config(px, py, reduce_B_color, .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+      } else {
+        @set_tile_code(px, py, "pe_program.csl", .{
+          .memcpy_params   = memcpy.get_params(px),
+          .W = W, .H = H, .max_words = max_words, .row_bits = row_bits,
+          .rows_per_PE = rows_per_PE, .cols_per_PE = cols_per_PE, .x_bands = x_bands,
+          .reduce_rx_color = reduce_A_color, .reduce_tx_color = reduce_B_color,
+          .x_color = x_color, .h2d_color = h2d_color, .d2h_color = d2h_color, .a_color = a_color,
+        });
+        @set_color_config(px, py, reduce_B_color, .{ .routes = .{ .rx = .{RAMP}, .tx = .{EAST} } });
+        @set_color_config(px, py, reduce_A_color, .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+      }
+
+      if (H == 1) {
+        @set_color_config(px, py, x_color, .{ .routes = RX_R_TX_R });
+      } else if (py == er) {
+        if (er == 0) {
+          @set_color_config(px, py, x_color, .{ .routes = RX_R_TX_RS });
+        } else if (er == H - 1) {
+          @set_color_config(px, py, x_color, .{ .routes = RX_R_TX_RN });
+        } else {
+          @set_color_config(px, py, x_color, .{ .routes = RX_R_TX_RNS });
+        }
+      } else if (py > er) {
+        if (py == H - 1) {
+          @set_color_config(px, py, x_color, .{ .routes = RX_N_TX_R });
+        } else {
+          @set_color_config(px, py, x_color, .{ .routes = RX_N_TX_RS });
+        }
+      } else {
+        if (py == 0) {
+          @set_color_config(px, py, x_color, .{ .routes = RX_S_TX_R });
+        } else {
+          @set_color_config(px, py, x_color, .{ .routes = RX_S_TX_RN });
+        }
+      }
+    }
+  }
+
+  @export_name("a_words",      [*]u32, true);
+  @export_name("time_buf_u16", [*]u32, true);
+  @export_name("stat_buf",     [*]u32, true);
+  @export_name("arm", fn()void);
+  @export_name("a_recv_start", fn()void);
+  @export_name("a_sync", fn()void);
+}

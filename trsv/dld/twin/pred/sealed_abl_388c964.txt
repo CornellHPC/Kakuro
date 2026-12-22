@@ -1,0 +1,40 @@
+ABL_FP,consts=43.6449,3.5602,429.4761,3.5866,911.1802,0.0000,0.5186,floors_sha1=c9473b9777a3d233e8d6bbedc7fe5fb2e9b236ad,tree=eb31605,elem_set=sdk210,elem_floors=cs3,2026-12-14T00:45:35Z
+ABL_PRED,abl21_align,lane bo-fit,45025,25021,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl21_base,lane sdk210,167266,60527,CHUNK 1024 cyclic start host launch stagger floors cs3
+ABL_PRED,abl21_bo,lane bo-fit,166479,63543,CHUNK 1024 cyclic start host launch stagger floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl21_coll,lane bo-fit,70219,31896,CHUNK 1024 cyclic start host launch stagger floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl21_fill,lane bo-fit,84390,37258,CHUNK 1024 cyclic start host launch stagger floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl21_go,lane bo-fit,45025,25021,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl21_go_r1,lane bo-fit,45025,25021,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl21_go_r2,lane bo-fit,45025,25021,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl21_merge,lane sdk210,167266,60527,CHUNK 1024 cyclic start host launch stagger floors cs3
+ABL_PRED,abl21_pk,lane sdk210,167266,60527,CHUNK 1024 cyclic start host launch stagger floors cs3
+ABL_PRED,abl21_place,lane bo-fit,47274,25021,CHUNK 1024 schedule.npz start host launch stagger floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl21_prior,lane bo-fit,162173,62884,CHUNK 1024 levels start host launch stagger floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl21_v1,v1 model (predict_trsv),659923,-,CHUNK 2048
+ABL_PRED,abl_chr1f_base,lane sdk210,324307,142668,CHUNK 1024 cyclic start host launch stagger floors cs3
+ABL_PRED,abl_chr1f_bo,lane bo-fit,327526,144125,CHUNK 1024 cyclic start host launch stagger floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl_chr1f_fill,lane bo-fit,162822,84372,CHUNK 1024 cyclic start host launch stagger floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl_chr1f_merge,lane sdk210,324307,142668,CHUNK 1024 cyclic start host launch stagger floors cs3
+ABL_PRED,abl_chr1f_pk,lane sdk210,324307,142668,CHUNK 1024 cyclic start host launch stagger floors cs3
+ABL_PRED,abl_chr1f_prior,lane bo-fit,316207,143532,CHUNK 1024 levels start host launch stagger floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl_chr1f_v1,v1 model (predict_trsv),919253,-,CHUNK 2048
+ABL_PRED,abl_kgp_bo,lane bo-fit,130462,55051,CHUNK 1024 cyclic start host launch stagger floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl_kgp_ours,lane bo-fit,48074,27205,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl_kgp_prior,lane bo-fit,127235,54960,CHUNK 1024 levels start host launch stagger floors cs3 calibrated on byte-offset logs
+ABL_PRED,op21_dn,no lane form (DOWN / fused / mirror rung: lane model of a solve system only),-,-,-
+ABL_PRED,op21_fused,no lane form (DOWN / fused / mirror rung: lane model of a solve system only),-,-,-
+ABL_PRED,op21_up,lane bo-fit,45025,25021,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,op_chr1f_dn,no lane form (DOWN / fused / mirror rung: lane model of a solve system only),-,-,-
+ABL_PRED,op_chr1f_fused,no lane form (DOWN / fused / mirror rung: lane model of a solve system only),-,-,-
+ABL_PRED,op_chr1f_up,lane bo-fit,127453,72449,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,op_kgp_dn,no lane form (DOWN / fused / mirror rung: lane model of a solve system only),-,-,-
+ABL_PRED,qT_c21mir_e2e,no lane form (DOWN / fused / mirror rung: lane model of a solve system only),-,-,-
+ABL_PRED,qT_c21mir_eig,no lane form (DOWN / fused / mirror rung: lane model of a solve system only),-,-,-
+ABL_PRED,qT_chr1r64mir_e2e,no lane form (DOWN / fused / mirror rung: lane model of a solve system only),-,-,-
+ABL_PRED,qT_chr1r64mir_eig,no lane form (DOWN / fused / mirror rung: lane model of a solve system only),-,-,-
+ABL_PRED,abl_chr1f_align,lane bo-fit,125383,72564,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl_chr1f_coll,lane bo-fit,150271,80765,CHUNK 1024 cyclic start host launch stagger floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl_chr1f_go,lane bo-fit,125383,72564,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl_chr1f_place,lane bo-fit,130995,86084,CHUNK 1024 schedule.npz start host launch stagger floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl_chr1f_win,lane bo-fit,127474,72564,CHUNK 1024 schedule.npz start host launch stagger floors cs3 calibrated on byte-offset logs

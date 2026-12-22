@@ -1,0 +1,194 @@
+{
+ "version": "2026-12-14",
+ "sample_order": "GRG sample (haplotype) id 0..N-1; on the wafer sample s is matrix row s (meta sample_new_ids = identity, checked for all four graphs) and the PCA driver's x order is rows 0..N-1 (reference x_rows = arange(N))",
+ "mutation_order": "GRG mutation id 0..M-1",
+ "start": {
+  "seed": 2024,
+  "generator": "numpy.random.default_rng(seed).standard_normal(N).astype(float32)",
+  "digest": "SHA-256 of the N float32 values, little-endian, sample order",
+  "checked_numpy": [
+   "1.25.0 (usernode sdk_venv and cs_python wrapper)",
+   "1.26.4",
+   "2.5.5"
+  ],
+  "first3": [
+   1.028856873512268,
+   1.6419200897216797,
+   1.1467195749282837
+  ],
+  "by_N": {
+   "400000": {
+    "sha256": "f796f431cd8d4499b8bde91e648b2a65717fb32576a887069f3b9d1893824563"
+   },
+   "1000000": {
+    "sha256": "3ca8b6ccbab971682e1fef797726bbfadddbbfe912c6333c57cf0d18419390bf"
+   },
+   "6404": {
+    "sha256": "682f328ca1c711e1e4b57a86350675849fae70c548a67d0697e3cde235811e7b"
+   }
+  }
+ },
+ "weights": {
+  "std": "D_m = 1 / (2 p (1 - p)), p = c_m / N, float64, 0 where c_m is 0 or N; c_m = carriers of mutation m (UP of all-ones)",
+  "cnt": "D_m = 1 for every mutation (mutations with no carriers contribute nothing)",
+  "wafer_form": "one weight per graph node = sum of D_m over the node's mutations (dld_pca.py std_weights)"
+ },
+ "operator": "K = P G D G^T P on the samples, P = I - 1 1^T / N (centering); G = N x M haplotype-by-mutation matrix of the GRG",
+ "lanczos": {
+  "components": 30,
+  "tol": 1e-06,
+  "estimate": "est_i = |beta_m * S[m-1, i]| / |theta_i| over the top 30 Ritz values of T_m (host float64 numpy.linalg.eigh)",
+  "check": "every 32 steps once m >= 30 (wafer: after each 32-step launch)",
+  "basis_cap": "135 for the 400k and 1M graphs, 319 for 1000 Genomes chr1",
+  "recurrence": "start demeaned and normalized; each step: y = K q_j; first projection on q_{j-1}, q_j; second classical Gram-Schmidt pass on every q_i; mean removed in both passes; beta by Pythagoras of the second pass (reference: experiments/gpu_baselines/a100/gpu_lanczos.py lanczos() = trsv/dld/dld_pca.py lanczos_host reorth=6 = the wafer kernel)",
+  "ritz_vectors": "V = S[:, top 30]^T Q",
+  "precision": "wafer: FP32 graph and vector arithmetic, FP64 host tridiagonal solve",
+  "acceptance": "float64 relative residual ||P K P v - theta v|| / (|theta| ||v||) <= 1e-6 per component, independent float64 operator"
+ },
+ "timing": {
+  "wafer": "start vector upload -> 30 components in SDK-worker host memory (graph and program load excluded, reported separately)",
+  "gpu": "start vector in host memory -> 30 Ritz vectors in host memory (graph load excluded)"
+ },
+ "graphs": {
+  "chr21_400k": {
+   "grg": "chr21.merged.igd.final.grg",
+   "basis_cap": 135,
+   "build": "hwpf/dld_S755_qT_c21mir",
+   "matrix": "chr21_red128_c8_A.npz",
+   "std_file": "c21_r128c8_std.npy",
+   "std_file_sha256": "8ee6d6e75b06e77073d68ee3d4ee56a4fb1bfefbe549200ceb081a67a7e6cb71",
+   "std_file_fsum": 171135054403.10205,
+   "cnt_file_sum": 2502535,
+   "pca_jobs": [
+    "pc21_std",
+    "pc21_cnt"
+   ],
+   "grg_digests": {
+    "kind": "grg",
+    "file": "chr21.merged.igd.final.grg",
+    "bytes": 320858701,
+    "file_sha256": "6b998c5c372155c75f756d1943ae7846b0d7ca8f0f88f8221c20611210bc8fee",
+    "samples": 400000,
+    "mutations": 2502559,
+    "nodes": 6088637,
+    "pygrgl": "2.10",
+    "carriers_sum": 10550430891,
+    "carriers_zero": 24,
+    "carriers_all": 3,
+    "variable_mutations": 2502532,
+    "carriers_sha256": "abcf869a53eebfc42e52e79e5205e23f7ff52f10b0b939e7580e3717b1cff6bc",
+    "std_weights_sha256": "61b0c9284ac88eca2157aa240298235f256b6f3db98c87458590743a0da37f3f",
+    "std_weights_fsum": 171135054403.10205,
+    "std_weights_max": 200000.50000124998
+   },
+   "start_sha256": "f796f431cd8d4499b8bde91e648b2a65717fb32576a887069f3b9d1893824563",
+   "weights_match": true,
+   "cnt_match": true
+  },
+  "chr1_400k": {
+   "grg": "chr1.merged.igd.final.grg",
+   "basis_cap": 135,
+   "build": "hwpf/dld_S755_qT_chr1r64mir",
+   "matrix": "chr1_red64_c10_A.npz",
+   "std_file": "c1_400k_std.npy",
+   "std_file_sha256": "471f7a6adee9255353aca32853e416b5bd7bf624acddb098e0f2381d58015518",
+   "std_file_fsum": 1171079071044.6858,
+   "cnt_file_sum": 17083133,
+   "pca_jobs": [
+    "pc1_std",
+    "pc1_cnt"
+   ],
+   "grg_digests": {
+    "kind": "grg",
+    "file": "chr1.merged.igd.final.grg",
+    "bytes": 1539379644,
+    "file_sha256": "c585793baf6d31c5683f62c88d04be20ac4233afa6afe07ae01d3236e0c1a5e3",
+    "samples": 400000,
+    "mutations": 17083232,
+    "nodes": 32951213,
+    "pygrgl": "2.10",
+    "carriers_sum": 65107933981,
+    "carriers_zero": 99,
+    "carriers_all": 20,
+    "variable_mutations": 17083113,
+    "carriers_sha256": "ba2ac6df90515d9d9ef1046f9f774929e2021545bd7d9e98d34d3d350fa16253",
+    "std_weights_sha256": "f756a679d4b662c46cd212f47f0c233ee601f7c184150de5b6fd8b38a9c482d5",
+    "std_weights_fsum": 1171079071044.6858,
+    "std_weights_max": 200000.50000124998
+   },
+   "start_sha256": "f796f431cd8d4499b8bde91e648b2a65717fb32576a887069f3b9d1893824563",
+   "weights_match": true,
+   "cnt_match": true
+  },
+  "chr1_1M": {
+   "grg": "chr1.merged.igd.final_500k.grg",
+   "basis_cap": 135,
+   "build": "g1m/hw/dld_S755_g1_chr1f_mir (building)",
+   "matrix": "g500k/data/auto_chr1/autofill_F128_c11_A.npz",
+   "std_file": "g1m/pca_chr1/std.npy",
+   "std_file_sha256": "853248a59685285b272aba64356c458ea20a3dc8cd5b9269cd29c32bd9b44dc9",
+   "std_file_fsum": 3197976527568.6104,
+   "cnt_file_sum": 20769180,
+   "pca_jobs": [
+    "p1m1_std",
+    "p1m1_cnt"
+   ],
+   "grg_digests": {
+    "kind": "grg",
+    "file": "chr1.merged.igd.final_500k.grg",
+    "bytes": 2174737144,
+    "file_sha256": "2081e4c4280df35b4acf0f8176f5b6335027f2079820586bf705ec2902029dc2",
+    "samples": 1000000,
+    "mutations": 20769289,
+    "nodes": 46026894,
+    "pygrgl": "2.10",
+    "carriers_sum": 160891704908,
+    "carriers_zero": 109,
+    "carriers_all": 13,
+    "variable_mutations": 20769167,
+    "carriers_sha256": "1d6b25d9ad150caaf0a4f46cc68a73e8e248f5b18f0a40f0472829e26fbfefd6",
+    "std_weights_sha256": "16e1f0958ec2e253a5d21a9f99698fa1c02e0ef87eb4698b4337cb450315ca5c",
+    "std_weights_fsum": 3197976527568.6104,
+    "std_weights_max": 500000.50000050006
+   },
+   "start_sha256": "3ca8b6ccbab971682e1fef797726bbfadddbbfe912c6333c57cf0d18419390bf",
+   "weights_match": true,
+   "cnt_match": true
+  },
+  "kgp_chr1": {
+   "grg": "kgp_chr1.grg",
+   "basis_cap": 319,
+   "build": "pca/hw/dld_S755_pkg1_mir320",
+   "matrix": "kgp/data/auto/autofill_F128_c4_A.npz",
+   "std_file": "kgp/data/pca/std.npy",
+   "std_file_sha256": "0da57e63e5d6ecaa27395c6ab23ba681479a17061c4bc7d2dc3542b75cfb5a50",
+   "std_file_fsum": 4011333809.5857854,
+   "cnt_file_sum": 5759060,
+   "pca_jobs": [
+    "pkg1_std",
+    "pkg1_cnt"
+   ],
+   "grg_digests": {
+    "kind": "grg",
+    "file": "kgp_chr1.grg",
+    "bytes": 400145836,
+    "file_sha256": "34b380c764e98def2452c4bcf74cfec93ee35998f7e2fdcfeff22a47df2ae6fe",
+    "samples": 6404,
+    "mutations": 5759060,
+    "nodes": 9789561,
+    "pygrgl": "2.10",
+    "carriers_sum": 1595942776,
+    "carriers_zero": 0,
+    "carriers_all": 0,
+    "variable_mutations": 5759060,
+    "carriers_sha256": "c1716bb36a7cef28a0b6cf2b75975ed2e3b64a869d3b650f47f030e9b0e2d41a",
+    "std_weights_sha256": "4495d56bebf936e74371078a6045e247a9a48ef3c0e8f2cf67f8406db5f666af",
+    "std_weights_fsum": 4011333809.5857854,
+    "std_weights_max": 1601.5001562011873
+   },
+   "start_sha256": "682f328ca1c711e1e4b57a86350675849fae70c548a67d0697e3cde235811e7b",
+   "weights_match": true,
+   "cnt_match": true
+  }
+ }
+}

@@ -1,0 +1,198 @@
+// pe_program.csl — Per-PE SpMV kernel
+
+param memcpy_params;
+param W:            i16;
+param H:            i16;
+param max_nnz:      i16;
+param rows_per_PE:  i16;
+param cols_per_PE:  i16;
+// RCB = 1 (compile.py default): one u32 per nonzero, rc[k] = (row*4) | ((col*4) << 16), the BYTE offsets
+// of y[row] and x[col] (Cerebras' suggestion): one index stream and no index shifts; the SDK 2.10 @map loop is 9 instead
+// of 12 instructions, 15 instead of 18 cycles per nonzero (2.10.1 simulator, experiments/sdk_map_codegen). Needs
+// rows_per_PE*4 and cols_per_PE*4 <= 65536 (always true for arrays in 48 KB). RCB = 0: row_indices + col_indices (i32).
+param RCB:          i16 = 0;
+param reduce_rx_color: color;
+param reduce_tx_color: color;
+
+const sys_mod    = @import_module("<memcpy/memcpy>", memcpy_params);
+const layout_mod = @import_module("<layout>");
+const timestamp = @import_module("<time>");
+
+const reduce_oq: output_queue = @get_output_queue(2);
+const reduce_iq: input_queue  = @get_input_queue(2);
+const exit_task_id: local_task_id = @get_local_task_id(9);
+
+// NOTE: indices are i32 (not packed i16) because copy-mode memcpy only supports
+// 32-bit transfers on this SDK/HW. Doubles index SRAM vs i16 packing — revisit
+// (streaming mode or on-device i16 unpack) if large matrices hit SRAM limits.
+const NRC: i16 = if (RCB == 1) max_nnz else 1;   // the unused layout keeps one word per array
+const NRI: i16 = if (RCB == 1) 1 else max_nnz;
+var rc_indices:  [NRC]u32;
+var row_indices: [NRI]i32;
+var col_indices: [NRI]i32;
+var nnz_count:   [1]i32;
+var x_chunk:     [cols_per_PE]f32;
+var y_partial:   [rows_per_PE]f32;
+
+var rc_indices_ptr:  [*]u32 = &rc_indices;
+var row_indices_ptr: [*]i32 = &row_indices;
+var col_indices_ptr: [*]i32 = &col_indices;
+var nnz_count_ptr:   [*]i32 = &nnz_count;
+var x_chunk_ptr:     [*]f32 = &x_chunk;
+var y_partial_ptr:   [*]f32 = &y_partial;
+
+var y_dsd = @get_dsd(mem1d_dsd, .{ .base_address = &y_partial, .extent = rows_per_PE });
+
+fn is_leftmost() bool  { return layout_mod.get_x_coord() == 0; }
+fn is_rightmost() bool { return layout_mod.get_x_coord() == @as(u16, W - 1); }
+
+// TSC timer buffers
+var tscStartBuffer = @zeros([timestamp.tsc_size_words]u16);
+var tscMidBuffer   = @zeros([timestamp.tsc_size_words]u16);
+var tscEndBuffer   = @zeros([timestamp.tsc_size_words]u16);
+
+// 3 timestamps * 3 words = 9 words total.
+// Stored as u32 (zero-extended u16) so it can be read back with 32-bit copy-mode
+// memcpy_d2h; the host strips the high 16 bits.
+var time_buf_u16 = @zeros([timestamp.tsc_size_words * 3]u32);
+var ptr_time_buf_u16: [*]u32 = &time_buf_u16;
+
+fn start_timer() void {
+  timestamp.enable_tsc();
+  timestamp.get_timestamp(&tscStartBuffer);
+  time_buf_u16[0] = @as(u32, tscStartBuffer[0]);
+  time_buf_u16[1] = @as(u32, tscStartBuffer[1]);
+  time_buf_u16[2] = @as(u32, tscStartBuffer[2]);
+}
+
+fn mid_timer() void {
+  timestamp.get_timestamp(&tscMidBuffer);
+  time_buf_u16[3] = @as(u32, tscMidBuffer[0]);
+  time_buf_u16[4] = @as(u32, tscMidBuffer[1]);
+  time_buf_u16[5] = @as(u32, tscMidBuffer[2]);
+}
+
+fn end_timer() void {
+  timestamp.get_timestamp(&tscEndBuffer);
+  time_buf_u16[6] = @as(u32, tscEndBuffer[0]);
+  time_buf_u16[7] = @as(u32, tscEndBuffer[1]);
+  time_buf_u16[8] = @as(u32, tscEndBuffer[2]);
+}
+
+// All PEs unblock — required by memcpy infrastructure
+//task exit_task() void {
+//  // Reduction is completely finished when this task activates
+//  end_timer();
+//  sys_mod.unblock_cmd_stream();
+//}
+
+fn spmv_compute() void {
+  start_timer();
+  local_spmv();
+  mid_timer();
+  do_reduce();
+  // Async reduction in flight; exit_task fires when it completes.
+}
+
+fn trivial() void {
+  sys_mod.unblock_cmd_stream();
+}
+
+task exit_task() void {
+  end_timer();
+  sys_mod.unblock_cmd_stream();
+}
+
+fn spmv_scatter(row_idx: i32, col_idx: i32,
+                y: [*]f32, x: [*]f32) void {
+  y[@as(u16, row_idx)] += x[@as(u16, col_idx)];
+}
+fn spmv_scatter_rcb(rc: u32, y: [*]f32, x: [*]f32) void {
+  const yb = @ptrcast([*]u8, y);
+  const xb = @ptrcast([*]u8, x);
+  @ptrcast(*f32, &yb[@as(u16, rc & 0xffff)]).* += @ptrcast(*f32, &xb[@as(u16, rc >> 16)]).*;
+}
+
+fn local_spmv() void {
+  const n = nnz_count[0];
+  if (n == 0) return;
+
+  if (RCB == 1) {
+    const rc_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{max_nnz} -> rc_indices[k] });
+    @map(spmv_scatter_rcb, @set_dsd_length(rc_dsd, @as(u16, n)), &y_partial, &x_chunk);
+    return;
+  }
+
+  const row_dsd = @get_dsd(mem1d_dsd, .{
+    .tensor_access = |k|{max_nnz} -> row_indices[k]
+  });
+  const col_dsd = @get_dsd(mem1d_dsd, .{
+    .tensor_access = |k|{max_nnz} -> col_indices[k]
+  });
+
+  // Shrink both DSDs to the actual nnz count (max_nnz is comptime, n is runtime)
+  const row_dsd_n = @set_dsd_length(row_dsd, @as(u16, n));
+  const col_dsd_n = @set_dsd_length(col_dsd, @as(u16, n));
+
+  @map(spmv_scatter, row_dsd_n, col_dsd_n, &y_partial, &x_chunk);
+}
+
+fn send_east() void {
+  const out_dsd = @get_dsd(fabout_dsd, .{
+    .fabric_color = reduce_tx_color,
+    .extent       = rows_per_PE,
+    .output_queue = reduce_oq,
+  });
+  @fmovs(out_dsd, y_dsd, .{ .async = true, .activate = exit_task_id });
+}
+
+fn recv_west_and_accumulate() void {
+  const in_dsd = @get_dsd(fabin_dsd, .{
+    .fabric_color = reduce_rx_color,
+    .extent       = rows_per_PE,
+    .input_queue  = reduce_iq,
+  });
+  if (is_rightmost()) {
+    // Terminate: accumulate into y_partial, done
+    @fadds(y_dsd, y_dsd, in_dsd, .{ .async = true, .activate = exit_task_id });
+  } else {
+    // Forward: receive-accumulate-send in one op
+    const out_dsd = @get_dsd(fabout_dsd, .{
+      .fabric_color = reduce_tx_color,
+      .extent       = rows_per_PE,
+      .output_queue = reduce_oq,
+    });
+    @fadds(out_dsd, y_dsd, in_dsd, .{ .async = true, .activate = exit_task_id });
+  }
+}
+
+fn do_reduce() void {
+  if (W == 1) {
+    @activate(exit_task_id);
+    return;
+  }
+  if (is_leftmost()) {
+    send_east();
+  } else {
+    recv_west_and_accumulate();
+  }
+}
+
+comptime {
+  @bind_local_task(exit_task, exit_task_id);
+
+  if (@is_arch("wse3")) {
+    @initialize_queue(reduce_oq, .{ .color = reduce_tx_color });
+    @initialize_queue(reduce_iq, .{ .color = reduce_rx_color });
+  }
+
+  @export_symbol(rc_indices_ptr,  "rc_indices");
+  @export_symbol(row_indices_ptr, "row_indices");
+  @export_symbol(col_indices_ptr, "col_indices");
+  @export_symbol(nnz_count_ptr,   "nnz_count");
+  @export_symbol(x_chunk_ptr,     "x_chunk");
+  @export_symbol(y_partial_ptr,   "y_partial");
+  @export_symbol(spmv_compute);
+  @export_symbol(trivial);
+  @export_symbol(ptr_time_buf_u16, "time_buf_u16");
+}

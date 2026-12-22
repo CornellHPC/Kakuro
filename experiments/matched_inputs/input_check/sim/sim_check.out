@@ -1,0 +1,17 @@
+== start 2026-12-15T16:45:56Z pid 3620912
+== sq_up: run_dld_test.py --rtol 0.001 --solves 3 --modes nbr:1,bar (tree $WORK/final/tree_sq_t2/trsv/dld) 16:45:56
+   exit=0 RESULT_SOLVE,solver=dld,S=8,K=12199,channels=8,seq=nbr1,batch=1,barrier=0,solves=3,x_MB=0.008,y_MB=0.049,x_useful_MB=0.008,y_useful_MB=0.049,pack_ms=0.144,io_mi
+   expect exit=0 lines=5
+== sq_down: run_dld_test.py --rtol 0.001 --solves 3 --modes nbr:1,bar (tree $WORK/final/tree_sq_t2/trsv/dld) 16:47:59
+   exit=0 RESULT_SOLVE,solver=dld,S=8,K=12199,channels=8,seq=nbr1,batch=1,barrier=0,solves=3,x_MB=0.020,y_MB=0.008,x_useful_MB=0.020,y_useful_MB=0.008,pack_ms=0.159,io_mi
+   expect exit=0 lines=5
+== gs_lap: run_dld_test.py --rtol 0.001 --solves 2 --modes bar (tree $WORK/final/tree_sq_t2/trsv/dld) 16:49:36
+   exit=0 RESULT_SOLVE,solver=dld,S=8,K=900,channels=8,seq=bar,batch=1,barrier=1,solves=2,x_MB=0.005,y_MB=0.005,x_useful_MB=0.004,y_useful_MB=0.004,pack_ms=0.155,io_min_m
+   expect exit=0 lines=5
+== pca_h: run_pca.py --npc 3 --runs 6:1e-12,6:1e-12 --lanczos 8:1e-12:4,8:1e-12:4 --check --time-iters 2 --orth 2p:8 --prof-steps op,pca:1 (tree $WORK/final/tree_pca_t/trsv/dld) 16:50:31
+   exit=1 RESULT_PCA_STEP,nf=0,project=5.65e-08,Kx=4.94e-07,step=1.68e-07,rayleigh=4.70e-08,PASS
+   expect exit=0 lines=18
+== mir_h: run_mirror.py --solves 2 --modes bar (tree $WORK/final/tree_pca_t/trsv/dld) 17:41:03
+   exit=0 RESULT_MIRROR_IO,S=8,K=1491,channels=8,seq=bar,batch=1,barrier=1,solves=2,x_MB=0.000,y_MB=0.000,useful_MB=0.000,pack_ms=0.078,io_min_ms=6849.268,io_median_ms=69
+   expect exit=0 lines=6
+== end 2026-12-15T17:41:39Z

@@ -1,0 +1,95 @@
+{
+  "scope": "Small Mac SDK 1.4 simulator controls. All times are simulator wall time.",
+  "grid": [
+    4,
+    4
+  ],
+  "queries": [
+    {
+      "direction": "down",
+      "packing": "grouped",
+      "inputs": 5,
+      "pairs": 10,
+      "input_sha256": "5a6015834c2398336d2e82479c9569df530380938feb2e3ef52596fcf31c6e60",
+      "expected_sha256": "721c4280bedce200f47d5cacd6c4a0590c70ccc78106e50648845288baf3fd3a",
+      "x_bytes": 16,
+      "y_bytes": 64,
+      "median_ms": {
+        "blocking": 306.87730650242884,
+        "queued": 308.7858894941746
+      },
+      "p95_ms": {
+        "blocking": 367.91033594709006,
+        "queued": 329.17418500292115
+      },
+      "median_paired_ms_saved": 13.17266900150571,
+      "queued_faster": 7,
+      "returned_npy_sha256": "3c27e6d292344d34786abc8395cea1a4f72b04b2146512bbb6ac0e3994e17f8a",
+      "fresh_queued_npy_sha256": "3c27e6d292344d34786abc8395cea1a4f72b04b2146512bbb6ac0e3994e17f8a",
+      "existing_explicit_npy_sha256": "3c27e6d292344d34786abc8395cea1a4f72b04b2146512bbb6ac0e3994e17f8a",
+      "existing_blocking_npy_sha256": "3c27e6d292344d34786abc8395cea1a4f72b04b2146512bbb6ac0e3994e17f8a"
+    },
+    {
+      "direction": "up",
+      "packing": "bincount",
+      "inputs": 5,
+      "pairs": 10,
+      "input_sha256": "4eb849e930c4255d7f0ee238e97e532c5ec12873bcc9df07ecedd0c151ffe47d",
+      "expected_sha256": "fc2738655642c75332dfb2923656269875f8c53f62469b9cd1bc9038cb63d54d",
+      "x_bytes": 16,
+      "y_bytes": 64,
+      "median_ms": {
+        "blocking": 239.41855350130936,
+        "queued": 261.6268690035213
+      },
+      "p95_ms": {
+        "blocking": 311.53148209778004,
+        "queued": 348.92910240232595
+      },
+      "median_paired_ms_saved": -11.022201004379895,
+      "queued_faster": 3,
+      "returned_npy_sha256": "dd1fe1f5ad0cf23f8393409fbe1446c82c9a5e2b32e5c9a4d26b35002426e832",
+      "fresh_queued_npy_sha256": "dd1fe1f5ad0cf23f8393409fbe1446c82c9a5e2b32e5c9a4d26b35002426e832",
+      "existing_explicit_npy_sha256": "dd1fe1f5ad0cf23f8393409fbe1446c82c9a5e2b32e5c9a4d26b35002426e832",
+      "existing_blocking_npy_sha256": "dd1fe1f5ad0cf23f8393409fbe1446c82c9a5e2b32e5c9a4d26b35002426e832"
+    }
+  ],
+  "association": [
+    {
+      "transfer": "blocking",
+      "reuse_counts": false,
+      "product_bytes": 32,
+      "validation": "full",
+      "max_abs_p_error": 0.0,
+      "statistics_sha256": "344d588cb1d0e3adbb9ad4bdaba7ee7b043f269435727e61a481adf038a2bf50",
+      "product_sha256": "cc61bf86e6aee5e59c8aa52f02d0c07f31d4e4cdd130b57d4ee1561a37449a6d"
+    },
+    {
+      "transfer": "queued",
+      "reuse_counts": false,
+      "product_bytes": 32,
+      "validation": "full",
+      "max_abs_p_error": 0.0,
+      "statistics_sha256": "344d588cb1d0e3adbb9ad4bdaba7ee7b043f269435727e61a481adf038a2bf50",
+      "product_sha256": "cc61bf86e6aee5e59c8aa52f02d0c07f31d4e4cdd130b57d4ee1561a37449a6d"
+    },
+    {
+      "transfer": "blocking",
+      "reuse_counts": true,
+      "product_bytes": 16,
+      "validation": "full",
+      "max_abs_p_error": 0.0,
+      "statistics_sha256": "344d588cb1d0e3adbb9ad4bdaba7ee7b043f269435727e61a481adf038a2bf50",
+      "product_sha256": "ce96f38fff6362ff783bbd4c51952304d7031c76008146cdd14a91143802b2cb"
+    },
+    {
+      "transfer": "queued",
+      "reuse_counts": true,
+      "product_bytes": 16,
+      "validation": "full",
+      "max_abs_p_error": 0.0,
+      "statistics_sha256": "344d588cb1d0e3adbb9ad4bdaba7ee7b043f269435727e61a481adf038a2bf50",
+      "product_sha256": "ce96f38fff6362ff783bbd4c51952304d7031c76008146cdd14a91143802b2cb"
+    }
+  ]
+}

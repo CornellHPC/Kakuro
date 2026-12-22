@@ -1,0 +1,8 @@
+PRED_STEP,g1_chr11_mir,step=pca:30,E=12323,npc=136,try=768,tree=382af16,from=qT_c21mir+qT_chr1r64mir,E400k=11647,max_x=2,smp_term=676
+PRED_STEP,g1_chr11_mir,step=lz:8,E=21085,npc=136,try=768,tree=382af16,from=qT_c21mir+qT_chr1r64mir,E400k=20563,max_x=2,smp_term=522
+PRED_STEP,g1_chr11_mir,step=lz:64,E=24251,npc=136,try=768,tree=382af16,from=qT_c21mir+qT_chr1r64mir,E400k=22659,max_x=2,smp_term=1592
+PRED_STEP,g1_chr11_mir,step=lz:120,E=27566,npc=136,try=768,tree=382af16,from=qT_c21mir+qT_chr1r64mir,E400k=24952,max_x=2,smp_term=2614
+PRED_STEP,g1_chr21_mir,step=pca:30,E=12323,npc=136,try=sched,tree=382af16,from=qT_c21mir+qT_chr1r64mir,E400k=11647,max_x=2,smp_term=676
+PRED_STEP,g1_chr21_mir,step=lz:8,E=21085,npc=136,try=sched,tree=382af16,from=qT_c21mir+qT_chr1r64mir,E400k=20563,max_x=2,smp_term=522
+PRED_STEP,g1_chr21_mir,step=lz:64,E=24251,npc=136,try=sched,tree=382af16,from=qT_c21mir+qT_chr1r64mir,E400k=22659,max_x=2,smp_term=1592
+PRED_STEP,g1_chr21_mir,step=lz:120,E=27566,npc=136,try=sched,tree=382af16,from=qT_c21mir+qT_chr1r64mir,E400k=24952,max_x=2,smp_term=2614

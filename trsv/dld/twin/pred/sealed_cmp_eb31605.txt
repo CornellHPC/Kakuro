@@ -1,0 +1,30 @@
+# sealed_cmp_eb31605.txt: predictions of the set cmp, committed before any of its launches (2026-12-15).
+# cmp = (a) the wafer-start (--go-start 16384) builds of the four 400k single-solve builds that started from the host
+# (opgo_build.sh: op21_up_go, op21_dn_go, op_chr1f_up_go, op_chr1f_dn_go; frozen square kernel eb31605, the host-start
+# builds' matrices and placements) and (b) four query jobs (complete products in the GRG's own orders, recorded inputs).
+#
+# Cycle predictions. The lane model (frozen set sdk210bo = consts_fit5) takes the start pattern as an input
+# (--stagger) and has no term that tells an aligned host start from the wafer start: both are stagger 0. A
+# wafer-start build's prediction is therefore its host-start build's, sealed_abl_388c964.txt, unchanged:
+ABL_PRED,op21_up_go,lane bo-fit,45025,25021,= op21_up: CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,op_chr1f_up_go,lane bo-fit,127453,72449,= op_chr1f_up: CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,op21_dn_go,no lane form (DOWN / fused / mirror rung: lane model of a solve system only),-,-,-
+ABL_PRED,op_chr1f_dn_go,no lane form (DOWN / fused / mirror rung: lane model of a solve system only),-,-,-
+# No twin prediction: the ladder's operator rungs carry lane predictions only (as op21_up / op_chr1f_up did).
+# What the chip showed for the start on the ladder's own pair (same job, 12 solves): chr21 45,273 (host, aligned)
+# -> 44,123 (wafer), chr1 126,685 -> 126,781. Stated before launch, not a model: the four builds should land within
+# 0 ... -3 % of their host-start builds (op21_up, op21_dn, op_chr1f_up, op_chr1f_dn).
+#
+# Query jobs (no cycle count is read in query mode; nothing to predict): q21_up (build abl21_go), q1f_up
+# (abl_chr1f_go), q21_dn (op21_dn_go), q1f_dn (op_chr1f_dn_go). Pass rule fixed before launch: every product of every
+# repetition equals pygrgl's float64 reference exactly (--query-atol 0 --query-rtol 0; inputs are -1, 0, 1).
+#
+# Names of the seal:
+op21_up_go
+op21_dn_go
+op_chr1f_up_go
+op_chr1f_dn_go
+q21_up
+q1f_up
+q21_dn
+q1f_dn

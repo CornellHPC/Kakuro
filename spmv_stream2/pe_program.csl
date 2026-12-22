@@ -1,0 +1,255 @@
+// pe_program.csl — spmv_stream2: spmv_stream with packed A, loaded by copy or by streaming.
+//
+// A per PE (a_words, u32): word 0 = number of 16-bit entries n; entry k sits in word 1 + k/2
+// (low half for even k, high half for odd k). Entry = (gap << row_bits) | row: the nonzeros are
+// sorted by local column, and gap is this nonzero's column minus the previous entry's column
+// (the first entry's gap is from column 0). An entry whose row field is all ones (ESC) is an
+// escape: it only advances the column (gaps longer than one entry can hold). Binary A: no values.
+//
+// A load, two ways:
+//   copy:   memcpy_h2d(a_words) (copy mode, any ROI bands).
+//   stream: host launches a_recv_start() (starts an async fabin -> a_words move of A_WORDS
+//           wavelets on a_color), streams A (memcpy streaming, any ROI bands), then launches
+//           a_sync(), which holds this PE's command stream until the move has finished. So
+//           commands after a_sync (arm(), the barrier) run on a PE only once its A is in memory.
+// x ingress: the entry PE of each column (row 0, or the centre of its row band with x_bands > 1)
+// relays the host stream onto x_color. Per solve, as in spmv_stream: recv_x (one activation per x value, column order) walks the
+// entries of that column and adds x into y; after the C-th value the row reduce runs and column
+// W-1 streams y to the host; done zeroes y and reopens recv_x. arm() opens recv_x the first time.
+
+param memcpy_params;
+param W:           i16;
+param H:           i16;
+param max_words:   i16;
+param row_bits:    i16;
+param rows_per_PE: i16;
+param cols_per_PE: i16;
+param x_bands:     i16;    // x ingress groups; entry row rule as in layout.csl
+param reduce_rx_color: color;
+param reduce_tx_color: color;
+param x_color:   color;
+param h2d_color: color;
+param d2h_color: color;
+param a_color:   color;
+
+const sys_mod    = @import_module("<memcpy/memcpy>", memcpy_params);
+const layout_mod = @import_module("<layout>");
+const timestamp  = @import_module("<time>");
+
+// Queues (memcpy owns iq0, iq1, oq0)
+const h2d_iq:    input_queue  = @get_input_queue(2);   // x from the host (entry PEs only)
+const x_oq:      output_queue = @get_output_queue(2);  // relay onto x_color (entry PEs only)
+const a_iq:      input_queue  = @get_input_queue(3);   // A stream (every PE)
+const recv_x_iq: input_queue  = @get_input_queue(4);   // x_color -> recv_x data task
+const d2h_oq:    output_queue = @get_output_queue(4);  // y to the host (column W-1 only)
+const send_e_oq: output_queue = @get_output_queue(5);  // reduce, to the east neighbour
+const recv_w_iq: input_queue  = @get_input_queue(6);   // reduce, from the west neighbour
+
+const recv_x_task_id:  data_task_id  = @get_data_task_id(recv_x_iq);
+const reduce_task_id:  local_task_id = @get_local_task_id(10);
+const done_task_id:    local_task_id = @get_local_task_id(11);
+const relay_task_id:   local_task_id = @get_local_task_id(12);
+const a_task_id:       local_task_id = @get_local_task_id(13);
+
+const C: u16 = @as(u16, cols_per_PE);
+const RB: u16 = @as(u16, row_bits);
+const RMASK: u16 = (@as(u16, 1) << RB) - 1;     // row field; RMASK itself is the escape marker
+const A_WORDS: u16 = @as(u16, max_words) + 1;
+
+var a_words = @zeros([max_words + 1]u32);
+var a_words_ptr: [*]u32 = &a_words;
+var y_partial = @zeros([rows_per_PE]f32);
+
+const y_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{rows_per_PE} -> y_partial[i] });
+const a_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{max_words + 1} -> a_words[i] });
+
+const a_in      = @get_dsd(fabin_dsd,  .{ .fabric_color = a_color, .extent = max_words + 1,
+                                          .input_queue = a_iq });
+const relay_in  = @get_dsd(fabin_dsd,  .{ .fabric_color = h2d_color, .extent = cols_per_PE,
+                                          .input_queue = h2d_iq });
+const relay_out = @get_dsd(fabout_dsd, .{ .fabric_color = x_color, .extent = cols_per_PE,
+                                          .output_queue = x_oq });
+const east_out  = @get_dsd(fabout_dsd, .{ .fabric_color = reduce_tx_color, .extent = rows_per_PE,
+                                          .output_queue = send_e_oq });
+const west_in   = @get_dsd(fabin_dsd,  .{ .fabric_color = reduce_rx_color, .extent = rows_per_PE,
+                                          .input_queue = recv_w_iq });
+const d2h_out   = @get_dsd(fabout_dsd, .{ .fabric_color = d2h_color, .extent = rows_per_PE,
+                                          .output_queue = d2h_oq });
+
+// ---------------- state ----------------
+var ncol: u16 = 0;       // x values received in the current solve
+var k:    u16 = 0;       // next entry
+var col_base: u16 = 0;   // column of the last consumed entry
+var solves: u32 = 0;
+var armed: bool = false;
+var tsc_on: bool = false;
+var a_pending: bool = false;     // a stream move in flight
+var a_sync_waiting: bool = false;
+
+// stat_buf: [0] solves, [1] solves whose cursor did not end at n, [2] cursor at the end of the last
+// solve, [3] n (entries), [4] arm() calls, [5] relay ops, [6] a_recv_start() calls, [7] A moves done
+var stat_buf = @zeros([8]u32);
+var stat_buf_ptr: [*]u32 = &stat_buf;
+
+// TSC: words 0..17 as spmv_stream (2 slots x {first x, last x, reduce done} x 3 u16); words 18..23:
+// latest A stream {a_recv_start, move done} x 3 u16.
+var tsc_tmp = @zeros([timestamp.tsc_size_words]u16);
+var time_buf_u16 = @zeros([24]u32);
+var time_buf_ptr: [*]u32 = &time_buf_u16;
+
+fn tsc_enable() void {
+  if (!tsc_on) {
+    tsc_on = true;
+    timestamp.enable_tsc();
+  }
+}
+
+fn stamp_at(base: u16) void {
+  timestamp.get_timestamp(&tsc_tmp);
+  time_buf_u16[base]     = @as(u32, tsc_tmp[0]);
+  time_buf_u16[base + 1] = @as(u32, tsc_tmp[1]);
+  time_buf_u16[base + 2] = @as(u32, tsc_tmp[2]);
+}
+
+fn stamp(which: u16) void {
+  var base: u16 = which * 3;
+  if (solves > 0) base += 9;
+  stamp_at(base);
+}
+
+// ---------------- A stream ----------------
+fn a_recv_start() void {
+  tsc_enable();
+  stat_buf[6] += 1;
+  a_pending = true;
+  stamp_at(18);
+  @mov32(a_dsd, a_in, .{ .async = true, .activate = a_task_id });
+  sys_mod.unblock_cmd_stream();
+}
+
+task a_done() void {
+  stamp_at(21);
+  stat_buf[7] += 1;
+  a_pending = false;
+  if (a_sync_waiting) {
+    a_sync_waiting = false;
+    sys_mod.unblock_cmd_stream();
+  }
+}
+
+fn a_sync() void {
+  if (a_pending) {
+    a_sync_waiting = true;      // a_done unblocks the command stream
+  } else {
+    sys_mod.unblock_cmd_stream();
+  }
+}
+
+// ---------------- x in: relay (entry row of this column) ----------------
+// entry row of column px: 0 for x_bands = 1, else the centre of row band g = px*XB / W (u32 math)
+fn entry_row(px: u16) u16 {
+  if (x_bands == 1) return 0;
+  const g: u32 = (@as(u32, px) * @as(u32, x_bands)) / @as(u32, W);
+  return @as(u16, ((2 * g + 1) * @as(u32, H)) / (2 * @as(u32, x_bands)));
+}
+
+fn start_relay() void {
+  stat_buf[5] += 1;
+  @fmovs(relay_out, relay_in, .{ .async = true, .activate = relay_task_id });
+}
+
+task relay_done() void {
+  start_relay();
+}
+
+// ---------------- x in: consume (every PE) ----------------
+task recv_x(xv: f32) void {
+  if (ncol == 0) stamp(0);
+  const n: u16 = @as(u16, a_words[0]);
+  while (k < n) {
+    const w: u32 = a_words[1 + (k >> 1)];
+    var e: u16 = @as(u16, w & 0xFFFF);
+    if ((k & 1) == 1) e = @as(u16, w >> 16);
+    const col: u16 = col_base + (e >> RB);
+    if (col != ncol) break;
+    col_base = col;
+    k += 1;
+    const r: u16 = e & RMASK;
+    if (r != RMASK) y_partial[r] += xv;
+  }
+  ncol += 1;
+  if (ncol == C) {
+    @block(recv_x_task_id);
+    stamp(1);
+    stat_buf[2] = @as(u32, k);
+    stat_buf[3] = @as(u32, n);
+    if (k != n) stat_buf[1] += 1;
+    ncol = 0;
+    k = 0;
+    col_base = 0;
+    @activate(reduce_task_id);
+  }
+}
+
+// ---------------- y out ----------------
+task reduce() void {
+  const px: u16 = layout_mod.get_x_coord();
+  if (W == 1) {
+    @fmovs(d2h_out, y_dsd, .{ .async = true, .activate = done_task_id });
+  } else if (px == 0) {
+    @fmovs(east_out, y_dsd, .{ .async = true, .activate = done_task_id });
+  } else if (px == @as(u16, W - 1)) {
+    @fadds(d2h_out, y_dsd, west_in, .{ .async = true, .activate = done_task_id });
+  } else {
+    @fadds(east_out, y_dsd, west_in, .{ .async = true, .activate = done_task_id });
+  }
+}
+
+task done() void {
+  stamp(2);
+  solves += 1;
+  stat_buf[0] = solves;
+  @fmovs(y_dsd, 0.0);
+  @unblock(recv_x_task_id);
+}
+
+// ---------------- host-callable ----------------
+fn arm() void {
+  stat_buf[4] += 1;
+  if (!armed) {
+    armed = true;
+    tsc_enable();
+    if (layout_mod.get_y_coord() == entry_row(layout_mod.get_x_coord())) start_relay();
+    @unblock(recv_x_task_id);
+  }
+  sys_mod.unblock_cmd_stream();
+}
+
+comptime {
+  @comptime_assert(row_bits >= 1 and row_bits <= 15, "row_bits must be 1..15");
+  @comptime_assert(rows_per_PE < (1 << row_bits), "rows_per_PE must be < 2^row_bits (all-ones row = escape)");
+
+  @bind_data_task(recv_x, recv_x_task_id);
+  @bind_local_task(reduce, reduce_task_id);
+  @bind_local_task(done, done_task_id);
+  @bind_local_task(relay_done, relay_task_id);
+  @bind_local_task(a_done, a_task_id);
+  @block(recv_x_task_id);      // opened by arm()
+
+  if (@is_arch("wse3")) {
+    @initialize_queue(h2d_iq,    .{ .color = h2d_color });
+    @initialize_queue(x_oq,      .{ .color = x_color });
+    @initialize_queue(a_iq,      .{ .color = a_color });
+    @initialize_queue(recv_x_iq, .{ .color = x_color });
+    @initialize_queue(d2h_oq,    .{ .color = d2h_color });
+    @initialize_queue(send_e_oq, .{ .color = reduce_tx_color });
+    @initialize_queue(recv_w_iq, .{ .color = reduce_rx_color });
+  }
+
+  @export_symbol(a_words_ptr,  "a_words");
+  @export_symbol(time_buf_ptr, "time_buf_u16");
+  @export_symbol(stat_buf_ptr, "stat_buf");
+  @export_symbol(arm);
+  @export_symbol(a_recv_start);
+  @export_symbol(a_sync);
+}

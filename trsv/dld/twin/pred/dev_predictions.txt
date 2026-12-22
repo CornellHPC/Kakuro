@@ -1,0 +1,10 @@
+PRED,h_chr7,tag=dA,log=0,tree=4dbf900,set=defaults,twin_max=104888,twin_mean=103526,unseen=541,T1 1331.065 / 771.961, P 30.0, ax 2.000 + 18.50 per die boundary,2026-12-04T14:27:48Z
+PRED,h_chr7,tag=dC,log=0,tree=4dbf900,set=use_cls=1,twin_max=104191,twin_mean=102810,unseen=530,T1 1331.065 / 771.961, P 30.0, ax 2.000 + 18.50 per die boundary,2026-12-04T14:27:53Z
+PRED,h_chr6,tag=dA,log=0,tree=4dbf900,set=defaults,twin_max=110746,twin_mean=107874,unseen=11145,T1 1439.73 / 880.626, P 30.0, ax 2.000 + 18.50 per die boundary,2026-12-04T14:36:37Z
+PRED,h_chr6,tag=dC,log=0,tree=4dbf900,set=use_cls=1,twin_max=110397,twin_mean=107441,unseen=11352,T1 1439.73 / 880.626, P 30.0, ax 2.000 + 18.50 per die boundary,2026-12-04T14:37:01Z
+PRED,p_chr7,tag=dA,log=1,tree=4dbf900,set=defaults,twin_max=111603,twin_mean=110190,unseen=448,T1 1331.065 / 771.961, P 30.0, ax 2.000 + 18.50 per die boundary,2026-12-04T14:46:19Z
+PRED,p_chr7,tag=dC,log=1,tree=4dbf900,set=use_cls=1,twin_max=111975,twin_mean=110602,unseen=457,T1 1331.065 / 771.961, P 30.0, ax 2.000 + 18.50 per die boundary,2026-12-04T14:47:25Z
+# p_chr6 (dev, logged build of chr6), before its launch; fixed engine (multi=1), start field still 2.0 + 18.5:
+PRED,p_chr6,tag=m1,log=1,tree=263f6fe,set=multi=1,twin_max=118812,twin_mean=114583,unseen=4646,T1 1439.73 / 880.626, P 30.0, ax 2.000 + 18.50 per die boundary,2026-12-04T17:13:42Z
+PRED,p_chr6,tag=m4,log=1,tree=263f6fe,set=multi=1,use_cls=2,bc_free=40,ks_bp=0.74,twin_max=118743,twin_mean=114793,unseen=4322,T1 1439.73 / 880.626, P 30.0, ax 2.000 + 18.50 per die boundary,2026-12-04T17:27:20Z
+# (old engine, same build: dA 119452, dC 119502)

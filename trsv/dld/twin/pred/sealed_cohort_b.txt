@@ -1,0 +1,10 @@
+PRED_LANE,coh100k_sq,consts=43.6449,3.5602,429.4761,3.5866,911.1802,0.0000,0.5186,chunk=1024,lane=54488,2026-12-15T20:42:53Z
+PRED_STEP,coh100k_mir,step=pca:30,E=11647,E400k=11647,max_x=1,smp_term=0
+PRED_STEP,coh100k_mir,step=lz:8,E=20563,E400k=20563,max_x=1,smp_term=0
+PRED_STEP,coh100k_mir,step=lz:64,E=22659,E400k=22659,max_x=1,smp_term=0
+PRED_STEP,coh100k_mir,step=lz:120,E=24952,E400k=24952,max_x=1,smp_term=0
+PRED_LANE,coh400k_sq,consts=43.6449,3.5602,429.4761,3.5866,911.1802,0.0000,0.5186,chunk=1024,lane=80784,2026-12-15T20:44:56Z
+PRED_STEP,coh400k_mir,step=pca:30,E=11647,E400k=11647,max_x=1,smp_term=0
+PRED_STEP,coh400k_mir,step=lz:8,E=20563,E400k=20563,max_x=1,smp_term=0
+PRED_STEP,coh400k_mir,step=lz:64,E=22659,E400k=22659,max_x=1,smp_term=0
+PRED_STEP,coh400k_mir,step=lz:120,E=24952,E400k=24952,max_x=1,smp_term=0

@@ -1,0 +1,23 @@
+// layout.csl — mapbench: one PE times each DLD @map callback form (pe_program.csl), current vs byte offsets
+param N: u16;      // table length (largest n)
+param NA: u16;     // accumulator / output words
+param NB: u16;     // source buffer words
+
+const memcpy = @import_module("<memcpy/get_params>", .{ .width = 1, .height = 1 });
+
+layout {
+  @set_rectangle(1, 1);
+  @set_tile_code(0, 0, "pe_program.csl", .{ .memcpy_params = memcpy.get_params(0), .N = N, .NA = NA, .NB = NB });
+  @export_name("cfg",   [*]u32, true);
+  @export_name("pk",    [*]i32, true);
+  @export_name("rc",    [*]u32, true);
+  @export_name("pku",   [*]u32, true);
+  @export_name("rci",   [*]i32, true);
+  @export_name("pos",   [*]i32, true);
+  @export_name("posb",  [*]i32, true);
+  @export_name("val",   [*]f32, true);
+  @export_name("acc",   [*]f32, true);
+  @export_name("buf",   [*]f32, true);
+  @export_name("times", [*]u32, true);
+  @export_name("run_mode", fn()void);
+}

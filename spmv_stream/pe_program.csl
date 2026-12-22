@@ -1,0 +1,188 @@
+// pe_program.csl — SpMV PE program with streaming x in / y out (see layout.csl).
+//
+// Per solve, on every PE:
+//   1. recv_x (data task, one activation per x value, in local column order 0..C-1):
+//      adds x[c] into y for this PE's nonzeros of column c. The host sorts each PE's
+//      nonzeros by local column, so a cursor walks them once per solve.
+//   2. after the C-th value: block recv_x, start the row reduce (async fadds chain
+//      EAST; PE(W-1,py) sends the finished y to the D2H stream).
+//   3. done (reduce op finished): zero y, unblock recv_x for the next solve.
+// recv_x starts blocked: the host copies A (copy mode), then launches arm(). memcpy
+// runs each PE's commands in order, so arm() runs on a PE only after that PE's A has
+// landed, and x values that reach it earlier wait in its input queue (back-pressure).
+// Row 0 also relays its column's x from the H2D stream onto x_color (one async
+// fabin -> fabout move of C wavelets per solve, re-armed when it finishes).
+
+param memcpy_params;
+param W:           i16;
+param H:           i16;
+param max_nnz:     i16;
+param rows_per_PE: i16;
+param cols_per_PE: i16;
+param reduce_rx_color: color;
+param reduce_tx_color: color;
+param x_color:   color;
+param h2d_color: color;
+param d2h_color: color;
+
+const sys_mod    = @import_module("<memcpy/memcpy>", memcpy_params);
+const layout_mod = @import_module("<layout>");
+const timestamp  = @import_module("<time>");
+
+// Queues (memcpy owns iq0, iq1, oq0). Same assignment as Cerebras' gemv-09-streaming.
+const h2d_iq:    input_queue  = @get_input_queue(2);   // x from the host (row 0 only)
+const x_oq:      output_queue = @get_output_queue(2);  // relay onto x_color (row 0 only)
+const recv_x_iq: input_queue  = @get_input_queue(4);   // x_color -> recv_x data task
+const d2h_oq:    output_queue = @get_output_queue(4);  // y to the host (column W-1 only)
+const send_e_oq: output_queue = @get_output_queue(5);  // reduce, to the east neighbour
+const recv_w_iq: input_queue  = @get_input_queue(6);   // reduce, from the west neighbour
+
+const recv_x_task_id:  data_task_id  = @get_data_task_id(recv_x_iq);
+const reduce_task_id:  local_task_id = @get_local_task_id(10);
+const done_task_id:    local_task_id = @get_local_task_id(11);
+const relay_task_id:   local_task_id = @get_local_task_id(12);
+
+const R: u16 = @as(u16, rows_per_PE);
+const C: u16 = @as(u16, cols_per_PE);
+
+// A (copy mode, i32 because copy-mode memcpy is 32-bit): nonzeros sorted by local column
+var row_indices: [max_nnz]i32;
+var col_indices: [max_nnz]i32;
+var nnz_count:   [1]i32;
+var y_partial = @zeros([rows_per_PE]f32);
+
+var row_indices_ptr: [*]i32 = &row_indices;
+var col_indices_ptr: [*]i32 = &col_indices;
+var nnz_count_ptr:   [*]i32 = &nnz_count;
+
+const y_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |i|{rows_per_PE} -> y_partial[i] });
+
+const relay_in  = @get_dsd(fabin_dsd,  .{ .fabric_color = h2d_color, .extent = cols_per_PE,
+                                          .input_queue = h2d_iq });
+const relay_out = @get_dsd(fabout_dsd, .{ .fabric_color = x_color, .extent = cols_per_PE,
+                                          .output_queue = x_oq });
+const east_out  = @get_dsd(fabout_dsd, .{ .fabric_color = reduce_tx_color, .extent = rows_per_PE,
+                                          .output_queue = send_e_oq });
+const west_in   = @get_dsd(fabin_dsd,  .{ .fabric_color = reduce_rx_color, .extent = rows_per_PE,
+                                          .input_queue = recv_w_iq });
+const d2h_out   = @get_dsd(fabout_dsd, .{ .fabric_color = d2h_color, .extent = rows_per_PE,
+                                          .output_queue = d2h_oq });
+
+// ---------------- state ----------------
+var ncol: u16 = 0;      // x values received in the current solve
+var cur:  u16 = 0;      // next nonzero slot (nonzeros sorted by local column)
+var solves: u32 = 0;
+var armed: bool = false;
+
+// stat_buf: [0] solves done, [1] solves whose cursor did not end at nnz (host bug),
+// [2] cursor at the end of the last solve, [3] nnz_count, [4] arm() calls, [5] relay ops issued
+var stat_buf = @zeros([6]u32);
+var stat_buf_ptr: [*]u32 = &stat_buf;
+
+// TSC stamps per PE, 2 slots (first solve, latest solve) x 3 stamps (first x value,
+// last x value, reduce op done) x 3 u16 words, zero-extended to u32 for 32-bit memcpy.
+var tsc_tmp = @zeros([timestamp.tsc_size_words]u16);
+var time_buf_u16 = @zeros([18]u32);
+var time_buf_ptr: [*]u32 = &time_buf_u16;
+
+fn stamp(which: u16) void {
+  timestamp.get_timestamp(&tsc_tmp);
+  var base: u16 = which * 3;
+  if (solves > 0) base += 9;
+  time_buf_u16[base]     = @as(u32, tsc_tmp[0]);
+  time_buf_u16[base + 1] = @as(u32, tsc_tmp[1]);
+  time_buf_u16[base + 2] = @as(u32, tsc_tmp[2]);
+}
+
+// ---------------- x in: relay (row 0) ----------------
+fn start_relay() void {
+  stat_buf[5] += 1;
+  @fmovs(relay_out, relay_in, .{ .async = true, .activate = relay_task_id });
+}
+
+task relay_done() void {
+  start_relay();   // next solve's x
+}
+
+// ---------------- x in: consume (every PE) ----------------
+task recv_x(xv: f32) void {
+  if (ncol == 0) stamp(0);
+  const n: u16 = @as(u16, nnz_count[0]);
+  const c: i32 = @as(i32, ncol);
+  var k: u16 = cur;
+  while (k < n) : (k += 1) {
+    if (col_indices[k] != c) break;
+    y_partial[@as(u16, row_indices[k])] += xv;
+  }
+  cur = k;
+  ncol += 1;
+  if (ncol == C) {
+    @block(recv_x_task_id);
+    stamp(1);
+    stat_buf[2] = @as(u32, cur);
+    stat_buf[3] = @as(u32, n);
+    if (cur != n) stat_buf[1] += 1;
+    ncol = 0;
+    cur = 0;
+    @activate(reduce_task_id);
+  }
+}
+
+// ---------------- y out: row reduce, column W-1 streams to the host ----------------
+task reduce() void {
+  const px: u16 = layout_mod.get_x_coord();
+  if (W == 1) {
+    @fmovs(d2h_out, y_dsd, .{ .async = true, .activate = done_task_id });
+  } else if (px == 0) {
+    @fmovs(east_out, y_dsd, .{ .async = true, .activate = done_task_id });
+  } else if (px == @as(u16, W - 1)) {
+    @fadds(d2h_out, y_dsd, west_in, .{ .async = true, .activate = done_task_id });
+  } else {
+    @fadds(east_out, y_dsd, west_in, .{ .async = true, .activate = done_task_id });
+  }
+}
+
+task done() void {
+  stamp(2);
+  solves += 1;
+  stat_buf[0] = solves;
+  @fmovs(y_dsd, 0.0);          // y = 0 for the next solve (no host copy)
+  @unblock(recv_x_task_id);
+}
+
+// ---------------- host-callable ----------------
+// Call once after A is copied in. Enables the TSC, starts the row-0 relay, opens recv_x.
+fn arm() void {
+  stat_buf[4] += 1;
+  if (!armed) {
+    armed = true;
+    timestamp.enable_tsc();
+    if (layout_mod.get_y_coord() == 0) start_relay();
+    @unblock(recv_x_task_id);
+  }
+  sys_mod.unblock_cmd_stream();
+}
+
+comptime {
+  @bind_data_task(recv_x, recv_x_task_id);
+  @bind_local_task(reduce, reduce_task_id);
+  @bind_local_task(done, done_task_id);
+  @bind_local_task(relay_done, relay_task_id);
+  @block(recv_x_task_id);      // opened by arm()
+
+  if (@is_arch("wse3")) {
+    @initialize_queue(h2d_iq,    .{ .color = h2d_color });
+    @initialize_queue(x_oq,      .{ .color = x_color });
+    @initialize_queue(recv_x_iq, .{ .color = x_color });
+    @initialize_queue(d2h_oq,    .{ .color = d2h_color });
+    @initialize_queue(send_e_oq, .{ .color = reduce_tx_color });
+    @initialize_queue(recv_w_iq, .{ .color = reduce_rx_color });
+  }
+
+  @export_symbol(row_indices_ptr, "row_indices");
+  @export_symbol(col_indices_ptr, "col_indices");
+  @export_symbol(nnz_count_ptr,   "nnz_count");
+  @export_symbol(time_buf_ptr,    "time_buf_u16");
+  @export_symbol(stat_buf_ptr,    "stat_buf");
+  @export_symbol(arm);
+}

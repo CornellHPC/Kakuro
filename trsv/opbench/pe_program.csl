@@ -1,0 +1,617 @@
+// pe_program.csl — op-level microbenchmark of the constructs the DLD kernel could use (layout.csl).
+//
+// cfg = [mode, n, wait, 0]; centre PE (1,1) runs the op under test, the others feed or drain it.
+//   1  leader today:   buf += SEG; then OUT = buf + LEAD                 (two passes in sequence)
+//   2  FIFO combine:   fifo = buf + SEG  ||  OUT = LEAD + fifo           (one pass per stream, concurrent)
+//   3  mode 1 with a concurrent column sink (buf2 = BC)                  (a leader's whole load)
+//   4  mode 2 with a concurrent column sink
+//   5  member:         OUT = buf + SEG
+//   6  member with a concurrent column sink
+//   7  diagonal FIFO:  fifo = buf + SEG  ||  buf = LEAD + fifo            (the diagonal's combine: nothing sent)
+//   8  member with .zero on the output DSD: buf must read 0 afterwards (only if HAS_ZERO)
+//   9  mode 7 with a concurrent plain send OUT = buf2 (the diagonal: the multicast of piece k while piece k + 1's
+//      reduce arrives; times[3] = the send done)
+//  10  plain send OUT = buf with a concurrent column sink (the far end of a segment)
+//  12  filtered multicast: the centre's CE takes ceil(n / FK) of n BCF wavelets, the sink takes all n
+// Column apply (DLD: z[slot[k]] += x[pos[k]] for the m nonzeros of one column piece of n values), centre = receiver:
+//  30  today:      receive the whole piece into buf2, then @map scatter_add (times[3] = receive done)
+//  31  sub-blocks: receive block b+1 (B values) into the other half of a 2-block ring in buf2 while @map applies
+//                  block b's nonzeros (seg[b]..seg[b+1], pos relative to the ring slot); B = cfg[5]
+//  32  data task:  a wavelet-triggered task per value on BCT (iq 7): adds it to its nonzeros seg[p]..seg[p+1]
+// cfg = [mode, n, wait, nf, m, B, 0, 0]; the accumulator is buf (ones), the north source sends 1024 + k.
+// Local (synchronous) costs, one stamp pair each, in `times` slots 8..:
+//   20 @fmovs(buf, 0.0)     22 @map scatter_add
+//   23 the same scatter-add as a plain while loop (no @map)
+//   25 one DSD op per nonzero: @fadds(z[.index = slot], z, x[pos])   (memory DSD with wavelet_index_offset)
+//   26 runs, one source into L consecutive accumulators: @fadds(z[s0 .. s0+L), z[..], x[pos]); L = cfg[6]
+//   27 runs, L consecutive sources into one accumulator: @fadds(&a, a, x[p0 .. p0+L)); L = cfg[6]
+// (A while loop in an else-if sibling of @map crashes cslc 2.10: "PHINode should have one entry for each predecessor".
+//  The simulator put the loop at 29 cycles/element against @map's 16, so it is not measured here.)
+// times[0] = issue, times[1] = all ops done on this PE (low 32 TSC bits).
+// Contention (cfg[7] = mc > 0 on a stream mode 2, 4, 5, 6 or 33): right after the issue, in the same task, the centre
+// runs @map scatter-add over mc nonzeros (acc[slot] += src[pos], arrays the streams do not touch): the main thread
+// against the microthreads. times[4] / times[5] = before / after the @map; the done tasks stamp their start:
+// times[6] = d1 (leader pass 1), times[7] = d2 (the op that sends), times[3] = d3 (column receive).
+//  33  column receive alone (pre-fed from the north), no apply
+//  34  no stream at all: the @map of cfg[7] nonzeros alone, through the same code path
+//  35  plain send alone: the centre's @fmovs(out, buf) to the sink
+// cfg[6] = kind of the centre's work (contention): 0 @map scatter-add (the apply), 1 @map scatter-store (the pack),
+//      2 @fmovs(acc[0..NMAX), 0.0) cfg[7] times (the pack's zeroing), 3 a while loop of cfg[7] gathers (the output
+//      loop), 4 cfg[7] calls of ev(),
+//      5 the apply with TWO nonzeros per callback (sa2_ld_bo: both loads, then both stores; the two slots of a pair
+//      differ, host's job), the table read by two stride-2 DSDs offset by cfg[5] elements at run time,
+//      6 the single apply with the same run-time offset (the DLD kernel's apply_chunk form): the control of 5.
+//      Kinds 5 / 6 leave their sums in acc (exported: the host zeroes it before and checks it after).
+// cfg[3] = slow > 0 (modes 2, 4, 5, 6, 7, 9): the SEG and LEAD sources send `slow` words per pass of a loop (a synchronous
+//      op each), so the centre's reduce ops wait for their input most of the time while its column receive has a
+//      backlog: how the CE shares when not every op can move (the DLD chains are input-limited almost always)
+//  46  cost of the DLD kernel's ev(): two stamps back to back (times[8], [9]), 16 ev() calls, a stamp (times[10]);
+//      the log itself (pbuf) holds the 16 stamps
+//  47  task switch: the centre activates d2 and stamps at the end of its task (times[4]); d2 stamps its start ([7])
+
+param memcpy_params;
+param NMAX: u16;
+param HAS_ZERO: u16;
+param HAS_IDX: u16;      // 1: mode 25 (a DSD op per nonzero with an explicit index offset) is compiled in
+
+const sys_mod    = @import_module("<memcpy/memcpy>", memcpy_params);
+const layout_mod = @import_module("<layout>");
+const timestamp  = @import_module("<time>");
+
+const SEG:  color = @get_color(0);
+const LEAD: color = @get_color(1);
+const BC:   color = @get_color(2);
+const OUT:  color = @get_color(3);
+const BCF:  color = @get_color(4);
+const BCT:  color = @get_color(5);
+const SEG_oq:  output_queue = @get_output_queue(2);
+const LEAD_oq: output_queue = @get_output_queue(3);
+const BC_oq:   output_queue = @get_output_queue(4);
+const OUT_oq:  output_queue = @get_output_queue(5);
+const BCF_oq:  output_queue = @get_output_queue(6);
+const BCT_oq:  output_queue = @get_output_queue(7);
+const SEG_iq:  input_queue = @get_input_queue(2);
+const LEAD_iq: input_queue = @get_input_queue(3);
+const BC_iq:   input_queue = @get_input_queue(4);
+const OUT_iq:  input_queue = @get_input_queue(5);
+const BCF_iq:  input_queue = @get_input_queue(6);
+const BCT_iq:  input_queue = @get_input_queue(7);
+const bct_id: data_task_id = @get_data_task_id(BCT_iq);
+
+const d1_id: local_task_id = @get_local_task_id(9);
+const d2_id: local_task_id = @get_local_task_id(10);
+const d3_id: local_task_id = @get_local_task_id(11);
+const step_id: local_task_id = @get_local_task_id(12);
+const ring_id: local_task_id = @get_local_task_id(13);
+const app_id:  local_task_id = @get_local_task_id(14);
+
+var cfg: [8]i32;
+var buf: [NMAX]f32;
+var buf2: [NMAX]f32;
+var src: [NMAX]f32;
+var slot: [NMAX]i32;
+var pos: [NMAX]i32;
+// the @map modes (22, 30, 31, 40-58 kinds 0 / 1, 12) read the DLD kernel's byte-offset form, written
+// by the host (run_op.py bo_tables): slot[k] = slot*4 | (pos*4) << 16 (a u32's bits in an i32, as nz_slot), pos[k] =
+// pos*4 (as red_pos). The loop modes (23, 25-27, 32) get element indices.
+var seg: [NMAX + 1]i32;
+var times = @zeros([16]u32);
+var acc = @zeros([NMAX]f32);
+var acc_ptr: [*]f32 = &acc;
+var pbuf = @zeros([64]u32);          // mode 46: the event log of ev()
+var pbuf_ptr: [*]u32 = &pbuf;
+var prof_n: u16 = 0;
+const PROFN: u16 = 32;
+var fifo_mem = @zeros([64]f32);
+const fifo = @allocate_fifo(fifo_mem);
+
+var cfg_ptr: [*]i32 = &cfg;
+var buf_ptr: [*]f32 = &buf;
+var buf2_ptr: [*]f32 = &buf2;
+var src_ptr: [*]f32 = &src;
+var slot_ptr: [*]i32 = &slot;
+var pos_ptr: [*]i32 = &pos;
+var seg_ptr: [*]i32 = &seg;
+var times_ptr: [*]u32 = &times;
+
+const buf_dsd  = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{NMAX} -> buf[k] });
+const buf2_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{NMAX} -> buf2[k] });
+const src_dsd  = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{NMAX} -> src[k] });
+const acc_dsd  = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{NMAX} -> acc[k] });
+const slot_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{NMAX} -> slot[k] });
+const slot_e_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{NMAX / 2} -> slot[2 * k] });        // kind 5: even / odd
+const slot_o_dsd = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{NMAX / 2} -> slot[2 * k + 1] });    // elements
+const pos_dsd  = @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{NMAX} -> pos[k] });
+const z1_dsd = if (HAS_IDX != 0)
+    @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{1} -> buf2[k], .wavelet_index_offset = true })
+  else @get_dsd(mem1d_dsd, .{ .tensor_access = |k|{1} -> buf2[k] });
+var acc_tmp: f32 = 0.0;
+
+const out_seg  = @get_dsd(fabout_dsd, .{ .fabric_color = SEG,  .extent = NMAX, .output_queue = SEG_oq });
+const out_lead = @get_dsd(fabout_dsd, .{ .fabric_color = LEAD, .extent = NMAX, .output_queue = LEAD_oq });
+const out_bc   = @get_dsd(fabout_dsd, .{ .fabric_color = BC,   .extent = NMAX, .output_queue = BC_oq });
+const out_bcf  = @get_dsd(fabout_dsd, .{ .fabric_color = BCF,  .extent = NMAX, .output_queue = BCF_oq });
+const out_out  = @get_dsd(fabout_dsd, .{ .fabric_color = OUT,  .extent = NMAX, .output_queue = OUT_oq });
+const out_bct  = @get_dsd(fabout_dsd, .{ .fabric_color = BCT,  .extent = NMAX, .output_queue = BCT_oq });
+const out_outz = if (HAS_ZERO != 0)
+    @get_dsd(fabout_dsd, .{ .fabric_color = OUT, .extent = NMAX, .output_queue = OUT_oq, .zero = .{ .first_source = true } })
+  else out_out;
+const in_seg  = @get_dsd(fabin_dsd, .{ .fabric_color = SEG,  .extent = NMAX, .input_queue = SEG_iq });
+const in_lead = @get_dsd(fabin_dsd, .{ .fabric_color = LEAD, .extent = NMAX, .input_queue = LEAD_iq });
+const in_bc   = @get_dsd(fabin_dsd, .{ .fabric_color = BC,   .extent = NMAX, .input_queue = BC_iq });
+const in_bcf  = @get_dsd(fabin_dsd, .{ .fabric_color = BCF,  .extent = NMAX, .input_queue = BCF_iq });
+const in_out  = @get_dsd(fabin_dsd, .{ .fabric_color = OUT,  .extent = NMAX, .input_queue = OUT_iq });
+
+var tsc_tmp = @zeros([timestamp.tsc_size_words]u16);
+fn t32() u32 {
+  timestamp.get_timestamp(&tsc_tmp);
+  return @as(u32, tsc_tmp[0]) | (@as(u32, tsc_tmp[1]) << 16);
+}
+
+// the DLD kernel's ev() (trsv/dld/pe_program.csl), unchanged but for the buffer's name
+fn ev(id: u16, piece: u16) void {
+  if (prof_n < PROFN) {
+    timestamp.get_timestamp(&tsc_tmp);
+    pbuf[2 * prof_n] = (@as(u32, id) << 12) | @as(u32, piece & 0xFFF);
+    pbuf[2 * prof_n + 1] = @as(u32, tsc_tmp[0]) | (@as(u32, tsc_tmp[1]) << 16);
+    prof_n += 1;
+  }
+}
+// mode 49: the merged DLD kernel's ev() (final kernel, pe_program.csl ev() with PROFW = 2), verbatim but for
+// the names and the log size: a window (prof_skip) and a sink slot PW for the entries outside it, so it always writes
+var prof_skip: u16 = 0;
+const PW: u16 = PROFN - 1;
+fn ev_w(id: u16, piece: u16) void {
+  timestamp.get_timestamp(&tsc_tmp);
+  var k: u16 = PW;
+  if (prof_n >= prof_skip) {
+    if (prof_n - prof_skip < PW) { k = prof_n - prof_skip; }
+  }
+  pbuf[2 * k] = (@as(u32, id) << 12) | @as(u32, piece & 0xFFF);
+  pbuf[2 * k + 1] = @as(u32, tsc_tmp[0]) | (@as(u32, tsc_tmp[1]) << 16);
+  if (prof_n < 0xFFFF) { prof_n += 1; }
+}
+
+var mode: u16 = 0;
+var mapm: u16 = 0;       // cfg[7]: nonzeros of the @map the centre runs right after issuing its stream ops
+var wkind: u16 = 0;      // cfg[6]: kind of that work
+var slow: u16 = 0;       // cfg[3] (modes 2, 4, 5, 6): words per loop pass of the SEG / LEAD sources (0: one async op)
+var n: u16 = 0;
+var pending: u16 = 0;
+var phase: u16 = 0;
+var px: u16 = 0;
+var py: u16 = 0;
+var m: u16 = 0;          // nonzeros of the piece on the centre
+var bsz: u16 = 0;        // mode 31 block size
+var nblk: u16 = 0;
+var blk: u16 = 0;        // mode 31: block being applied
+var wpos: u16 = 0;       // mode 32: position of the next wavelet
+
+fn done_one() void {
+  pending -= 1;
+  if (pending == 0) {
+    times[1] = t32();
+    sys_mod.unblock_cmd_stream();
+  }
+}
+
+task d1() void {
+  times[6] = t32();
+  if (phase == 1) {
+    // sequential modes: second pass after the first
+    phase = 0;
+    pass_op(out_out, in_lead);
+  }
+  done_one();
+}
+task d2() void {
+  times[7] = t32();
+  done_one();
+}
+task d3() void {
+  times[3] = t32();
+  if (mode == 30) {      // whole piece received: now apply it (synchronous @map)
+    @activate(app_id);
+  } else {
+    done_one();
+  }
+}
+task app() void {
+  if (m > 0) {
+    @map(scatter_add_bo, @set_dsd_length(slot_dsd, m), buf_ptr, buf2_ptr);
+  }
+  done_one();
+}
+
+// mode 31: receive block b into ring half (b & 1); its completion activates ring_done
+fn ring_recv(b: u16) void {
+  const off: i16 = @as(i16, (b & 1) * bsz);
+  @fmovs(@set_dsd_length(@increment_dsd_offset(buf2_dsd, off, f32), bsz), @set_dsd_length(in_bc, bsz),
+         .{ .async = true, .activate = ring_id });
+}
+task ring_done() void {
+  const b: u16 = blk;
+  if (b + 1 < nblk) {
+    ring_recv(b + 1);    // next block lands while this one is applied
+  }
+  const s0: i32 = seg[b];
+  const cnt: i32 = seg[b + 1] - s0;
+  if (cnt > 0) {
+    @map(scatter_add_bo, @set_dsd_length(@increment_dsd_offset(slot_dsd, @as(i16, s0), i32), @as(u16, cnt)), buf_ptr,
+         buf2_ptr);
+  }
+  blk += 1;
+  if (blk == nblk) {
+    done_one();
+  }
+}
+
+// mode 32: one task per arriving value
+task bct_task(x: f32) void {
+  var t: i32 = seg[wpos];
+  const te: i32 = seg[wpos + 1];
+  while (t < te) : (t += 1) {
+    buf[@as(u16, slot[@as(u16, t)])] += x;
+  }
+  wpos += 1;
+  if (wpos == n) {
+    @block(bct_id);      // stay blocked until the next mode-32 run is set up
+    done_one();
+  }
+}
+
+// the DLD kernel's callbacks, verbatim (trsv/dld/pe_program.csl): byte offsets into [*]u8 views
+fn scatter_add_bo(q: i32, acc: [*]f32, buf: [*]f32) void {
+  const r: u32 = @bitcast(u32, q);
+  const ab = @ptrcast([*]u8, acc);
+  const bb = @ptrcast([*]u8, buf);
+  @ptrcast(*f32, &ab[@as(u16, r & 0xFFFF)]).* += @ptrcast(*f32, &bb[@as(u16, r >> 16)]).*;
+}
+fn scatter_store_bo(pos: i32, v: f32, out: [*]f32) void {
+  const ob = @ptrcast([*]u8, out);
+  @ptrcast(*f32, &ob[@as(u16, pos)]).* = v;
+}
+// two nonzeros per callback (mapbench mode 32, experiments/sdk_map_codegen): both loads first, then both stores,
+// so the compiler can fill one element's pointer stalls with the other's work; needs slot(q1) != slot(q2)
+fn sa2_ld_bo(q1: i32, q2: i32, acc: [*]f32, buf: [*]f32) void {
+  const r1: u32 = @bitcast(u32, q1);
+  const r2: u32 = @bitcast(u32, q2);
+  const ab = @ptrcast([*]u8, acc);
+  const bb = @ptrcast([*]u8, buf);
+  const y1 = @ptrcast(*f32, &ab[@as(u16, r1 & 0xFFFF)]);
+  const y2 = @ptrcast(*f32, &ab[@as(u16, r2 & 0xFFFF)]);
+  const x1: f32 = @ptrcast(*f32, &bb[@as(u16, r1 >> 16)]).*;
+  const x2: f32 = @ptrcast(*f32, &bb[@as(u16, r2 >> 16)]).*;
+  const v1: f32 = y1.* + x1;
+  const v2: f32 = y2.* + x2;
+  y1.* = v1;
+  y2.* = v2;
+}
+
+// the centre's work of the kinds 1..4 (cfg[6]); each loop in its own function (cslc 2.10 and loops next to @map)
+fn work_zero() void {
+  var r: u16 = 0;
+  while (r < mapm) : (r += 1) {
+    @fmovs(acc_dsd, 0.0);
+  }
+}
+fn work_loop() void {
+  var k: u16 = 0;
+  while (k < mapm) : (k += 1) {
+    acc[@as(u16, slot[k])] = src[@as(u16, pos[k])];
+  }
+}
+fn work_ev() void {
+  var k: u16 = 0;
+  while (k < mapm) : (k += 1) {
+    prof_n = 0;
+    ev(1, k);
+  }
+}
+fn work_other() void {
+  if (wkind == 1) {
+    @map(scatter_store_bo, @set_dsd_length(pos_dsd, mapm), @set_dsd_length(src_dsd, mapm), acc_ptr);
+  } else if (wkind == 2) {
+    work_zero();
+  } else if (wkind == 3) {
+    work_loop();
+  } else if (wkind == 5) {
+    const off: i16 = @as(i16, cfg[5]);
+    const h: u16 = mapm / 2;
+    @map(sa2_ld_bo, @set_dsd_length(@increment_dsd_offset(slot_e_dsd, off, i32), h),
+         @set_dsd_length(@increment_dsd_offset(slot_o_dsd, off, i32), h), acc_ptr, src_ptr);
+  } else if (wkind == 6) {
+    const off: i16 = @as(i16, cfg[5]);
+    @map(scatter_add_bo, @set_dsd_length(@increment_dsd_offset(slot_dsd, off, i32), mapm), acc_ptr, src_ptr);
+  } else {
+    work_ev();
+  }
+}
+
+// a plain send from memory: the sources, and the centre in mode 35
+fn send_op(sd: fabout_dsd, md: mem1d_dsd) void {
+  @fmovs(@set_dsd_length(sd, n), @set_dsd_length(md, n), .{ .async = true, .activate = d2_id });
+}
+
+// a source slower than the centre: `slow` words per loop pass, each a synchronous op (own function: a loop)
+fn slow_send(sd: fabout_dsd) void {
+  const od: fabout_dsd = @set_dsd_length(sd, slow);
+  var md: mem1d_dsd = @set_dsd_length(src_dsd, slow);
+  var i: u16 = 0;
+  while (i < n) : (i += slow) {
+    @fmovs(od, md);
+    md = @increment_dsd_offset(md, @as(i16, slow), f32);
+  }
+  done_one();
+}
+
+// one code site per op kind, operands chosen at runtime (each site holds a DSR)
+fn pass_op(od: fabout_dsd, id: fabin_dsd) void {
+  @fadds(@set_dsd_length(od, n), @set_dsd_length(buf_dsd, n), @set_dsd_length(id, n), .{ .async = true, .activate = d2_id });
+}
+fn recv_op(id: fabin_dsd, len: u16) void {
+  @fmovs(@set_dsd_length(buf2_dsd, len), @set_dsd_length(id, len), .{ .async = true, .activate = d3_id });
+}
+// the diagonal's multicast next to its combine: a plain send of buf2, done -> d3
+fn send3_op() void {
+  @fmovs(@set_dsd_length(out_out, n), @set_dsd_length(buf2_dsd, n), .{ .async = true, .activate = d3_id });
+}
+
+fn run_centre() void {
+  const nb: mem1d_dsd = @set_dsd_length(buf_dsd, n);
+  times[0] = t32();
+  if (mode == 1 or mode == 3) {
+    phase = 1;
+    pending = 2;                 // pass 1, pass 2
+    if (mode == 3) {
+      pending = 3;
+      recv_op(in_bc, n);
+    }
+    @fadds(nb, nb, @set_dsd_length(in_seg, n), .{ .async = true, .activate = d1_id });
+  } else if (mode == 2 or mode == 4 or mode == 7 or mode == 9) {
+    pending = 2;
+    if (mode == 4) {
+      pending = 3;
+      recv_op(in_bc, n);
+    }
+    if (mode == 9) {
+      pending = 3;
+      send3_op();
+    }
+    @fadds(fifo, nb, @set_dsd_length(in_seg, n), .{ .async = true, .activate = d1_id });
+    if (mode == 2 or mode == 4) {
+      @fadds(@set_dsd_length(out_out, n), @set_dsd_length(in_lead, n), fifo, .{ .async = true, .activate = d2_id });
+    } else {
+      @fadds(nb, @set_dsd_length(in_lead, n), fifo, .{ .async = true, .activate = d2_id });
+    }
+  } else if (mode == 10) {
+    pending = 2;
+    recv_op(in_bc, n);
+    send_op(out_out, buf_dsd);
+  } else if (mode == 5 or mode == 6) {
+    pending = 1;
+    if (mode == 6) {
+      pending = 2;
+      recv_op(in_bc, n);
+    }
+    pass_op(out_out, in_seg);
+  } else if (mode == 8) {
+    pending = 1;
+    pass_op(out_outz, in_seg);
+  } else if (mode == 12) {
+    pending = 1;
+    recv_op(in_bcf, @as(u16, cfg[3]));
+  } else if (mode == 30 or mode == 33) {
+    pending = 1;
+    recv_op(in_bc, n);
+  } else if (mode == 35) {
+    pending = 1;
+    send_op(out_out, buf_dsd);
+  } else if (mode == 46) {
+    prof_n = 0;
+    times[8] = t32();
+    times[9] = t32();
+    ev(0, n); ev(1, n); ev(2, n); ev(3, n); ev(4, n); ev(5, n); ev(6, n); ev(7, n);
+    ev(8, n); ev(9, n); ev(10, n); ev(11, n); ev(12, n); ev(13, n); ev(0, n); ev(1, n);
+    times[10] = t32();
+    times[1] = t32();
+    sys_mod.unblock_cmd_stream();
+  } else if (mode == 49) {
+    prof_n = 0;
+    prof_skip = 0;
+    times[8] = t32();
+    times[9] = t32();
+    ev_w(0, n); ev_w(1, n); ev_w(2, n); ev_w(3, n); ev_w(4, n); ev_w(5, n); ev_w(6, n); ev_w(7, n);
+    ev_w(8, n); ev_w(9, n); ev_w(10, n); ev_w(11, n); ev_w(12, n); ev_w(13, n); ev_w(0, n); ev_w(1, n);
+    times[10] = t32();
+    times[1] = t32();
+    sys_mod.unblock_cmd_stream();
+  } else if (mode == 34) {
+    pending = 0;
+  } else if (mode == 47) {
+    pending = 1;
+    @activate(d2_id);
+    times[4] = t32();
+  } else if (mode == 31) {
+    pending = 1;
+    blk = 0;
+    nblk = n / bsz;
+    ring_recv(0);
+  } else if (mode == 32) {
+    pending = 1;
+    wpos = 0;
+    @unblock(bct_id);
+  } else if (mode == 20 or mode == 22) {
+    const sd = @set_dsd_length(slot_dsd, n);
+    if (mode == 20) {
+      @fmovs(nb, 0.0);
+    } else if (mode == 22) {
+      @map(scatter_add_bo, sd, buf2_ptr, buf_ptr);
+    }
+    times[1] = t32();
+    sys_mod.unblock_cmd_stream();
+  } else if (mode == 23) {
+    var k: u16 = 0;
+    while (k < n) : (k += 1) {
+      buf2[@as(u16, slot[k])] += buf[@as(u16, pos[k])];
+    }
+    times[1] = t32();
+    sys_mod.unblock_cmd_stream();
+  } else if (mode == 25) {
+    if (HAS_IDX != 0) {
+      var k: u16 = 0;
+      while (k < n) : (k += 1) {
+        const b: f32 = buf[@as(u16, pos[k])];
+        @fadds(z1_dsd, z1_dsd, b, .{ .index = @as(u16, slot[k]) * 2 });
+      }
+    }
+    times[1] = t32();
+    sys_mod.unblock_cmd_stream();
+  } else if (mode == 26) {
+    const L: u16 = @as(u16, cfg[6]);
+    const nr: u16 = n / L;
+    var r: u16 = 0;
+    while (r < nr) : (r += 1) {
+      const dd = @set_dsd_length(@increment_dsd_offset(buf2_dsd, @as(i16, slot[r]), f32), L);
+      @fadds(dd, dd, buf[@as(u16, pos[r])]);
+    }
+    times[1] = t32();
+    sys_mod.unblock_cmd_stream();
+  } else if (mode == 27) {
+    const L: u16 = @as(u16, cfg[6]);
+    const nr: u16 = n / L;
+    var r: u16 = 0;
+    while (r < nr) : (r += 1) {
+      const sdd = @set_dsd_length(@increment_dsd_offset(buf_dsd, @as(i16, pos[r]), f32), L);
+      acc_tmp = buf2[@as(u16, slot[r])];
+      @fadds(&acc_tmp, acc_tmp, sdd);
+      buf2[@as(u16, slot[r])] = acc_tmp;
+    }
+    times[1] = t32();
+    sys_mod.unblock_cmd_stream();
+  } else {
+    sys_mod.unblock_cmd_stream();
+  }
+}
+
+fn run_other() void {
+  // sources and the sink: one op each
+  pending = 0;
+  var sd: fabout_dsd = out_seg;
+  var has_src: bool = false;
+  if (px == 0 and py == 1) {
+    has_src = mode >= 1 and mode <= 9;
+    sd = out_seg;
+  } else if (px == 2 and py == 1) {
+    has_src = (mode >= 1 and mode <= 4) or mode == 7 or mode == 9;
+    sd = out_lead;
+  } else if (px == 1 and py == 0) {
+    has_src = mode == 3 or mode == 4 or mode == 6 or mode == 10 or mode == 12 or mode == 30 or mode == 31 or mode == 32 or mode == 33;
+    sd = if (mode == 12) out_bcf else if (mode == 32) out_bct else out_bc;
+  }
+  times[0] = t32();
+  if (has_src) {
+    pending = 1;
+    if (slow > 0 and py == 1) {
+      slow_send(sd);
+    } else {
+      send_op(sd, src_dsd);
+    }
+  } else if (px == 1 and py == 2 and ((mode >= 1 and mode <= 12 and mode != 7) or mode == 35)) {
+    pending = 1;
+    if (mode == 12) {
+      recv_op(in_bcf, n);
+    } else {
+      recv_op(in_out, n);
+    }
+  }
+  if (pending == 0) {
+    sys_mod.unblock_cmd_stream();
+  }
+}
+
+task step() void {
+  if (px == 1 and py == 1) {
+    run_centre();
+    if (mapm > 0) {
+      times[4] = t32();
+      if (wkind == 0) {
+        @map(scatter_add_bo, @set_dsd_length(slot_dsd, mapm), acc_ptr, src_ptr);
+      } else {
+        work_other();
+      }
+      times[5] = t32();
+    }
+    if (mode == 34) {            // no stream: the @map alone, through the same code path
+      times[1] = t32();
+      sys_mod.unblock_cmd_stream();
+    }
+  } else {
+    run_other();
+  }
+}
+
+fn run_bench() void {
+  timestamp.enable_tsc();
+  px = layout_mod.get_x_coord();
+  py = layout_mod.get_y_coord();
+  mode = @as(u16, cfg[0]);
+  n = @as(u16, cfg[1]);
+  m = @as(u16, cfg[4]);
+  bsz = @as(u16, cfg[5]);
+  mapm = @as(u16, cfg[7]);
+  wkind = @as(u16, cfg[6]);
+  slow = 0;
+  if (mode == 2 or mode == 4 or mode == 5 or mode == 6 or mode == 7 or mode == 9) {
+    slow = @as(u16, cfg[3]);
+  }
+  phase = 0;
+  // the sources and the sink start first; the centre waits so that its queues are full when it issues
+  var w: u16 = 0;
+  var wait: u16 = 0;
+  if (px == 1) {
+    if (py == 1) {
+      wait = @as(u16, cfg[2]);
+    }
+  }
+  while (w < wait) : (w += 1) {
+    times[2] = times[2] + 1;
+  }
+  @activate(step_id);
+}
+
+comptime {
+  @bind_local_task(d1, d1_id);
+  @bind_local_task(d2, d2_id);
+  @bind_local_task(d3, d3_id);
+  @bind_local_task(step, step_id);
+  @bind_local_task(ring_done, ring_id);
+  @bind_local_task(app, app_id);
+  @bind_data_task(bct_task, bct_id);
+  @block(bct_id);
+  if (@is_arch("wse3")) {
+    @initialize_queue(SEG_oq, .{ .color = SEG });
+    @initialize_queue(LEAD_oq, .{ .color = LEAD });
+    @initialize_queue(BC_oq, .{ .color = BC });
+    @initialize_queue(OUT_oq, .{ .color = OUT });
+    @initialize_queue(BCF_oq, .{ .color = BCF });
+    @initialize_queue(BCT_oq, .{ .color = BCT });
+  }
+  @initialize_queue(SEG_iq, .{ .color = SEG });
+  @initialize_queue(LEAD_iq, .{ .color = LEAD });
+  @initialize_queue(BC_iq, .{ .color = BC });
+  @initialize_queue(OUT_iq, .{ .color = OUT });
+  @initialize_queue(BCF_iq, .{ .color = BCF });
+  @initialize_queue(BCT_iq, .{ .color = BCT });
+  @export_symbol(cfg_ptr, "cfg");
+  @export_symbol(buf_ptr, "buf");
+  @export_symbol(buf2_ptr, "buf2");
+  @export_symbol(src_ptr, "src");
+  @export_symbol(slot_ptr, "slot");
+  @export_symbol(pos_ptr, "pos");
+  @export_symbol(seg_ptr, "seg");
+  @export_symbol(times_ptr, "times");
+  @export_symbol(pbuf_ptr, "pbuf");
+  @export_symbol(acc_ptr, "acc");
+  @export_symbol(run_bench);
+}

@@ -1,0 +1,28 @@
+GEN	0	0	trsv_gen.py:79
+DRAW	0	integers	(1929,)	int64	3b7dc6e15e9a907488c6d21f65028a804983e476061547d4f13acefe1e2767d0	trsv_gen.py:102
+DRAW	0	integers	(24,)	int64	74ff72f7fb0b86b41577a4f2dfd7b589904df4a6b71e4f2813b5aefec97d2dc7	trsv_gen.py:102
+DRAW	0	integers	(16,)	int64	2a5c82784db734ffa58073743c410b3d2a665b626d0062df51625c501d16e265	trsv_gen.py:102
+DRAW	0	integers	(10,)	int64	6dc11771e15bce0aa77b94f3b7eba5c0d02a5014fa8949be217e7ef5427eee3f	trsv_gen.py:102
+DRAW	0	integers	(7,)	int64	ac542967e695c0e6c4c1e9318c4e8742935ea1feb62948ca0851f58b6c20b622	trsv_gen.py:102
+DRAW	0	integers	(5,)	int64	18991ae1b625de68d0115dfa1d94d62e7bd13bed04ce4a61cf2a63a33e11a5af	trsv_gen.py:102
+DRAW	0	integers	(3,)	int64	7f202a05cbccc5913cfc9a464ad9c8108c58a64df93a4b8b935307dd836066ff	trsv_gen.py:102
+DRAW	0	random	(10000,)	float64	1088bf8be7153457e639fb352a43fa0d16f71af1da1730e923f291c347c93d1d	trsv_gen.py:133
+DRAW	0	random	(164901,)	float64	ba83b7a8a6088fca2104c4049c68093c3980b85345b836f6ed8268603929341f	trsv_gen.py:137
+DRAW	0	random	(15985,)	float64	74f9089473e29acbd7c4f5c28df7bf0a8e87c937f36789ab96dc2948a3cc095e	trsv_gen.py:150
+DRAW	0	random	(4715,)	float64	8cd0b4758f52f04499eb65eb1e516ec469da2a4d18ad66b9e445adff06a60cd3	trsv_gen.py:157
+DRAW	0	random	(486,)	float64	b9e28b7bd1200a749ea0c3e7faf19c85fac36c6410df1d23062d046242ee165c	trsv_gen.py:150
+DRAW	0	random	(384,)	float64	46171556bb51abcb19d0019158d73c8a9831e21615e02aa03f35e6fc93d790f5	trsv_gen.py:157
+GEN	1	0	dld_io.py:126
+DRAW	1	random	(12224,)	float32	0f17d44c01dd64e60dbcae1b23ecf2b8d553dd231ba52bda38f26e4e4d3c2f23	dld_io.py:128
+DRAW	1	integers	(12199,)	int64	21a7c57758cadc8299e78d4d89969e4ff4f7560ef954d102b3cd493d44cdd659	dld_io.py:129
+GEN	2	1	run_dld_test.py:267
+DRAW	2	random	(12199,)	float64	b7d0e9523d8d42364714e4f29b27fabe48ea188cab502c8caf9ae2d7166389c5	run_dld_test.py:268
+PACK	plan.build_buffers	2000	0025cc020b46e4d6bf082f1e1bd9f72146a69d33b6c1361296409c00c3ae33d3	run_dld_test.py:284
+PACK	plan.pack_x	2000	0025cc020b46e4d6bf082f1e1bd9f72146a69d33b6c1361296409c00c3ae33d3	dld_plan.py:1297
+PACK	io.pack_x	2000	0025cc020b46e4d6bf082f1e1bd9f72146a69d33b6c1361296409c00c3ae33d3	run_dld_test.py:1198
+PACK	io.pack_x	2000	712e2001d35ed1abc5a0024e449d14c73aafd6611aefda72788bfcd3817d3479	run_dld_test.py:1198
+PACK	io.pack_x	2000	668946bab9868b28489bb906205ee1026045c8bcd3ca62a1bdf733c65491351b	run_dld_test.py:1198
+PACK	io.pack_x	2000	7dbe0f34493fe2a570e4b9677dd06dcddeaecca351f1d90da2edb486976a011d	run_dld_test.py:1198
+PACK	io.pack_x	2000	9efe7da782568b1e01b274f70dff59af2b309ae60c63f078adc18f1ad72daafb	run_dld_test.py:1198
+PACK	io.pack_x	2000	0025cc020b46e4d6bf082f1e1bd9f72146a69d33b6c1361296409c00c3ae33d3	run_dld_test.py:1198
+END

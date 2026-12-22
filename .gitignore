@@ -1,0 +1,20 @@
+testing/sim_outputs
+testing/__pycache__
+*.grg
+*_A.npz
+*_meta.npz
+*_cutoffs.npy
+*_rhs.npz
+*_outputs.npy
+*_map.npz
+__pycache__/
+trsv/dld/io_native.so
+# docs/ holds the design notes and the two I/O studies only; paper sources and drafts are never committed
+docs/*
+!docs/design/
+!docs/io_optimization.md
+!docs/io_roofline.md
+/*.zip
+/*.pdf
+*.tex
+*.bib

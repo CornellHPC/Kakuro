@@ -1,0 +1,480 @@
+{
+ "_comment": "CS-3 runs of 2026-11-25. hw = cycles_max; means where a build ran more than once. Use a subset per machine: the chr1 and chr10 runs need about 60 GB.",
+ "matrices": {
+  "chr21": [
+   "$DATA/chr21_red8_A.npz",
+   "$DATA/chr21_red8_cutoffs.npy"
+  ],
+  "chr21c12": [
+   "$DATA/chr21_red8_c12_A.npz",
+   "$DATA/chr21_red8_c12_cutoffs.npy"
+  ],
+  "chr1": [
+   "$DATA/chr1_red8_A.npz",
+   "$DATA/chr1_red8_cutoffs.npy"
+  ],
+  "chr10": [
+   "$DATA/chr10_red8_A.npz",
+   "$DATA/chr10_red8_cutoffs.npy"
+  ],
+  "chr11": [
+   "$DATA/chr11_red8_A.npz",
+   "$DATA/chr11_red8_cutoffs.npy"
+  ],
+  "chr3": [
+   "$DATA/chr3_red8_A.npz",
+   "$DATA/chr3_red8_cutoffs.npy"
+  ],
+  "chr2": [
+   "$DATA/chr2_red8_A.npz",
+   "$DATA/chr2_red8_cutoffs.npy"
+  ],
+  "chr21r16": [
+   "$DATA/chr21_red16_A.npz",
+   "$DATA/chr21_red16_cutoffs.npy"
+  ],
+  "chr21r32": [
+   "$DATA/chr21_red32_A.npz",
+   "$DATA/chr21_red32_cutoffs.npy"
+  ],
+  "chr21r64": [
+   "$DATA/chr21_red64_A.npz",
+   "$DATA/chr21_red64_cutoffs.npy"
+  ],
+  "chr21r128": [
+   "$DATA/chr21_red128_A.npz",
+   "$DATA/chr21_red128_cutoffs.npy"
+  ]
+ },
+ "runs": [
+  {
+   "name": "chr21 tail 1024",
+   "matrix": "chr21",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 1024,
+   "hw": 114181,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 tail 512",
+   "matrix": "chr21",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 512,
+   "hw": 113417,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 tail 256",
+   "matrix": "chr21",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 256,
+   "hw": 114690,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 center 1024",
+   "matrix": "chr21",
+   "S": 755,
+   "spec": "center:256:128:32",
+   "chunk": 1024,
+   "hw": 92455,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 center 512",
+   "matrix": "chr21",
+   "S": 755,
+   "spec": "center:256:128:32",
+   "chunk": 512,
+   "hw": 92161,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 center 256",
+   "matrix": "chr21",
+   "S": 755,
+   "spec": "center:256:128:32",
+   "chunk": 256,
+   "hw": 92148,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 place l0.5",
+   "matrix": "chr21",
+   "S": 755,
+   "spec": "file:$BUILDS/dld_S755_chr21red8_place/schedule.npz",
+   "chunk": 1024,
+   "hw": 64819,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 place l1.0",
+   "matrix": "chr21",
+   "S": 755,
+   "spec": "file:$BUILDS/dld_S755_chr21red8_place10/schedule.npz",
+   "chunk": 1024,
+   "hw": 65929,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 place l2.0",
+   "matrix": "chr21",
+   "S": 755,
+   "spec": "file:$BUILDS/dld_S755_chr21red8l2_place/schedule.npz",
+   "chunk": 1024,
+   "hw": 66287,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 S585 tail 512",
+   "matrix": "chr21",
+   "S": 585,
+   "spec": "tail",
+   "chunk": 512,
+   "hw": 107397,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 S585 center 512",
+   "matrix": "chr21",
+   "S": 585,
+   "spec": "center:256:128:32",
+   "chunk": 512,
+   "hw": 90317,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 S377 tail 512",
+   "matrix": "chr21",
+   "S": 377,
+   "spec": "tail",
+   "chunk": 512,
+   "hw": 121696,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 S377 center 512",
+   "matrix": "chr21",
+   "S": 377,
+   "spec": "center:256:128:32",
+   "chunk": 512,
+   "hw": 112786,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 c12 place",
+   "matrix": "chr21c12",
+   "S": 755,
+   "spec": "file:$BUILDS/dld_S755_chr21red8c12_place/schedule.npz",
+   "chunk": 1024,
+   "hw": 63096,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 tail 1024 b1",
+   "matrix": "chr21",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 1024,
+   "hw": 114374,
+   "B": 1,
+   "set": "test"
+  },
+  {
+   "name": "chr21 center 1024 b1",
+   "matrix": "chr21",
+   "S": 755,
+   "spec": "center:256:128:32",
+   "chunk": 1024,
+   "hw": 91790,
+   "B": 1,
+   "set": "test"
+  },
+  {
+   "name": "chr21 tail 512 b1",
+   "matrix": "chr21",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 512,
+   "hw": 113494,
+   "B": 1,
+   "set": "test"
+  },
+  {
+   "name": "chr21 center 512 b1",
+   "matrix": "chr21",
+   "S": 755,
+   "spec": "center:256:128:32",
+   "chunk": 512,
+   "hw": 91443,
+   "B": 1,
+   "set": "test"
+  },
+  {
+   "name": "chr1 tail 1024",
+   "matrix": "chr1",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 1024,
+   "hw": 232456,
+   "set": "test"
+  },
+  {
+   "name": "chr1 tail 512",
+   "matrix": "chr1",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 512,
+   "hw": 244716,
+   "set": "test"
+  },
+  {
+   "name": "chr1 tail 2048 b1",
+   "matrix": "chr1",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 2048,
+   "hw": 235597,
+   "B": 1,
+   "set": "test"
+  },
+  {
+   "name": "chr1 place w2 512 (blocks)",
+   "matrix": "chr1",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr1red8.npz",
+   "chunk": 512,
+   "hw": 221145,
+   "set": "test"
+  },
+  {
+   "name": "chr1 place w4 512 (blocks)",
+   "matrix": "chr1",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr1red8l4.npz",
+   "chunk": 512,
+   "hw": 217030,
+   "set": "test"
+  },
+  {
+   "name": "chr1 place w4 1024 (blocks)",
+   "matrix": "chr1",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr1red8l4.npz",
+   "chunk": 1024,
+   "hw": 198918,
+   "set": "test"
+  },
+  {
+   "name": "chr1 place w4 final (blocks)",
+   "matrix": "chr1",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr1red8_guard.npz",
+   "chunk": 1024,
+   "hw": 199159,
+   "set": "test"
+  },
+  {
+   "name": "chr1 place w4 final b1",
+   "matrix": "chr1",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr1red8_guard.npz",
+   "chunk": 1024,
+   "hw": 211322,
+   "B": 1,
+   "set": "test"
+  },
+  {
+   "name": "chr1 place w4 (dealt)",
+   "matrix": "chr1",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr1red8d.npz",
+   "chunk": 1024,
+   "hw": 191829,
+   "set": "test"
+  },
+  {
+   "name": "chr10 tail 1024",
+   "matrix": "chr10",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 1024,
+   "hw": 177918,
+   "set": "test"
+  },
+  {
+   "name": "chr10 place w2 (blocks)",
+   "matrix": "chr10",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr10red8.npz",
+   "chunk": 1024,
+   "hw": 146163,
+   "set": "test"
+  },
+  {
+   "name": "chr10 place w2 (dealt)",
+   "matrix": "chr10",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr10red8d.npz",
+   "chunk": 1024,
+   "hw": 132302,
+   "set": "test"
+  },
+  {
+   "name": "chr21 place final",
+   "matrix": "chr21",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr21red8f.npz",
+   "chunk": 1024,
+   "hw": 62834,
+   "set": "fit"
+  },
+  {
+   "name": "chr11 tail 1024",
+   "matrix": "chr11",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 1024,
+   "hw": 168317,
+   "set": "test"
+  },
+  {
+   "name": "chr11 place final",
+   "matrix": "chr11",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr11red8f.npz",
+   "chunk": 1024,
+   "hw": 122112,
+   "set": "test"
+  },
+  {
+   "name": "chr10 tail 1024 packed",
+   "matrix": "chr10",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 1024,
+   "hw": 176989,
+   "set": "test"
+  },
+  {
+   "name": "chr10 place final",
+   "matrix": "chr10",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr10red8f.npz",
+   "chunk": 1024,
+   "hw": 131651,
+   "set": "test"
+  },
+  {
+   "name": "chr3 tail 1024",
+   "matrix": "chr3",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 1024,
+   "hw": 198868,
+   "set": "test"
+  },
+  {
+   "name": "chr3 place final",
+   "matrix": "chr3",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr3red8f.npz",
+   "chunk": 1024,
+   "hw": 161792,
+   "set": "test"
+  },
+  {
+   "name": "chr2 tail 1024",
+   "matrix": "chr2",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 1024,
+   "hw": 220163,
+   "set": "test"
+  },
+  {
+   "name": "chr2 place final",
+   "matrix": "chr2",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr2red8f.npz",
+   "chunk": 1024,
+   "hw": 183812,
+   "set": "test"
+  },
+  {
+   "name": "chr1 place final",
+   "matrix": "chr1",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr1red8f.npz",
+   "chunk": 1024,
+   "hw": 190945,
+   "set": "test"
+  },
+  {
+   "name": "chr21 fill 16 tail",
+   "matrix": "chr21r16",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 1024,
+   "hw": 101082,
+   "set": "test"
+  },
+  {
+   "name": "chr21 fill 16 place",
+   "matrix": "chr21r16",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr21red16f.npz",
+   "chunk": 1024,
+   "hw": 57889,
+   "set": "test"
+  },
+  {
+   "name": "chr21 fill 32 tail",
+   "matrix": "chr21r32",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 1024,
+   "hw": 96190,
+   "set": "test"
+  },
+  {
+   "name": "chr21 fill 32 place",
+   "matrix": "chr21r32",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr21red32f.npz",
+   "chunk": 1024,
+   "hw": 55410,
+   "set": "test"
+  },
+  {
+   "name": "chr21 fill 64 place",
+   "matrix": "chr21r64",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr21red64f.npz",
+   "chunk": 1024,
+   "hw": 56896,
+   "set": "test"
+  },
+  {
+   "name": "chr21 fill 128 tail",
+   "matrix": "chr21r128",
+   "S": 755,
+   "spec": "tail",
+   "chunk": 1024,
+   "hw": 84729,
+   "set": "test"
+  },
+  {
+   "name": "chr21 fill 128 place",
+   "matrix": "chr21r128",
+   "S": 755,
+   "spec": "file:$SCHED/place_chr21red128f.npz",
+   "chunk": 1024,
+   "hw": 55016,
+   "set": "test"
+  }
+ ]
+}

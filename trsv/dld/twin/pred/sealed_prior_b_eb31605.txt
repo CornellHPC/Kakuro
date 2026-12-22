@@ -1,0 +1,31 @@
+# sealed_prior_b_eb31605.txt: predictions of the optional prior-map pairs chr2..chr11 at 400k,
+# committed before any of their launches. Builds by prior_batch2.sh (host, frozen square kernel eb31605): pr<c>_prior =
+# the level-set mapping (Taylor & Olson: unreduced matrix, --classes cyclic --rounds level, CHUNK 1024) with the go
+# flags of every final single-solve build (--G 27 --channels 16 --go-start 16384 --align 2.27,2.18 --fifo-pad);
+# pr<c>_ours = a copy of the final go build of the genome (fN_chr<c>; chr7 fN_g7), not recompiled. Launch:
+# prior_launch.sh (pairs 20 s apart, 12 timed solves behind a barrier, tree_sq_t, set prior/run) once both names are
+# in prior/sealed.ok.
+#
+# Columns: ABL_PRED, build, model, lane-model cycles, bound P, note (abl_pred.py; lane constants sdk210bo, floors
+# calibrated on byte-offset logs; aligned start for the wafer-start builds). Below = $WORK/final/prior/pred.txt
+# verbatim, md5 82793d06.
+ABL_PRED,pr10_ours,lane bo-fit,90399,57945,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr10_prior,lane bo-fit,252193,108074,CHUNK 1024 levels start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr11_ours,lane bo-fit,85146,54133,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr11_prior,lane bo-fit,250820,103495,CHUNK 1024 levels start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr2_ours,lane bo-fit,123960,76440,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr2_prior,lane bo-fit,550090,198978,CHUNK 1024 levels start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr3_ours,lane bo-fit,108191,63072,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr3_prior,lane bo-fit,283409,125203,CHUNK 1024 levels start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr4_ours,lane bo-fit,106009,60708,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr4_prior,lane bo-fit,276904,121753,CHUNK 1024 levels start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr5_ours,lane bo-fit,100400,60177,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr5_prior,lane bo-fit,266165,118919,CHUNK 1024 levels start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr6_ours,lane bo-fit,102623,59470,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr6_prior,lane bo-fit,269339,115535,CHUNK 1024 levels start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr7_ours,lane bo-fit,97143,53783,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr7_prior,lane bo-fit,296051,121189,CHUNK 1024 levels start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr8_ours,lane bo-fit,91195,55344,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr8_prior,lane bo-fit,270071,112353,CHUNK 1024 levels start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr9_ours,lane bo-fit,85824,54212,CHUNK 1024 schedule.npz start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,pr9_prior,lane bo-fit,282215,115484,CHUNK 1024 levels start aligned (stagger 0) floors cs3 calibrated on byte-offset logs

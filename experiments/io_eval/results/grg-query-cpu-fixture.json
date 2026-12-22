@@ -1,0 +1,125 @@
+{
+  "fixture": "Three haplotypes, five variants; shared and unmapped mutation selectors. Five fractional and zero vectors.",
+  "unit": "functional agreement on the local Mac and its SDK 1.4 fabric simulator",
+  "pygrgl_source": "2f5460435457233c8956ddce4c76e171d169f722",
+  "records": [
+    {
+      "backend": "pygrgl",
+      "version": "2.10",
+      "direction": "up",
+      "inputs": 5,
+      "warmup": 1,
+      "timed": 30,
+      "output_shape": [
+        5,
+        5
+      ],
+      "output_dtype": "float32",
+      "max_abs": 0,
+      "vector_sha256": "4eb849e930c4255d7f0ee238e97e532c5ec12873bcc9df07ecedd0c151ffe47d",
+      "reference_sha256": "fc2738655642c75332dfb2923656269875f8c53f62469b9cd1bc9038cb63d54d",
+      "returned_npy_sha256": "dd1fe1f5ad0cf23f8393409fbe1446c82c9a5e2b32e5c9a4d26b35002426e832",
+      "fabric_graph_npy_sha256": "dd1fe1f5ad0cf23f8393409fbe1446c82c9a5e2b32e5c9a4d26b35002426e832",
+      "fabric_explicit_npy_sha256": "dd1fe1f5ad0cf23f8393409fbe1446c82c9a5e2b32e5c9a4d26b35002426e832"
+    },
+    {
+      "backend": "scipy-export",
+      "version": "1.13.1",
+      "direction": "up",
+      "inputs": 5,
+      "warmup": 1,
+      "timed": 30,
+      "output_shape": [
+        5,
+        5
+      ],
+      "output_dtype": "float32",
+      "max_abs": 0,
+      "vector_sha256": "4eb849e930c4255d7f0ee238e97e532c5ec12873bcc9df07ecedd0c151ffe47d",
+      "reference_sha256": "fc2738655642c75332dfb2923656269875f8c53f62469b9cd1bc9038cb63d54d",
+      "returned_npy_sha256": "dd1fe1f5ad0cf23f8393409fbe1446c82c9a5e2b32e5c9a4d26b35002426e832",
+      "fabric_graph_npy_sha256": "dd1fe1f5ad0cf23f8393409fbe1446c82c9a5e2b32e5c9a4d26b35002426e832",
+      "fabric_explicit_npy_sha256": "dd1fe1f5ad0cf23f8393409fbe1446c82c9a5e2b32e5c9a4d26b35002426e832"
+    },
+    {
+      "backend": "pygrgl",
+      "version": "2.10",
+      "direction": "down",
+      "inputs": 5,
+      "warmup": 1,
+      "timed": 30,
+      "output_shape": [
+        5,
+        3
+      ],
+      "output_dtype": "float32",
+      "max_abs": 0,
+      "vector_sha256": "5a6015834c2398336d2e82479c9569df530380938feb2e3ef52596fcf31c6e60",
+      "reference_sha256": "721c4280bedce200f47d5cacd6c4a0590c70ccc78106e50648845288baf3fd3a",
+      "returned_npy_sha256": "3c27e6d292344d34786abc8395cea1a4f72b04b2146512bbb6ac0e3994e17f8a",
+      "fabric_graph_npy_sha256": "3c27e6d292344d34786abc8395cea1a4f72b04b2146512bbb6ac0e3994e17f8a",
+      "fabric_explicit_npy_sha256": "3c27e6d292344d34786abc8395cea1a4f72b04b2146512bbb6ac0e3994e17f8a"
+    },
+    {
+      "backend": "scipy-export",
+      "version": "1.13.1",
+      "direction": "down",
+      "inputs": 5,
+      "warmup": 1,
+      "timed": 30,
+      "output_shape": [
+        5,
+        3
+      ],
+      "output_dtype": "float32",
+      "max_abs": 0,
+      "vector_sha256": "5a6015834c2398336d2e82479c9569df530380938feb2e3ef52596fcf31c6e60",
+      "reference_sha256": "721c4280bedce200f47d5cacd6c4a0590c70ccc78106e50648845288baf3fd3a",
+      "returned_npy_sha256": "3c27e6d292344d34786abc8395cea1a4f72b04b2146512bbb6ac0e3994e17f8a",
+      "fabric_graph_npy_sha256": "3c27e6d292344d34786abc8395cea1a4f72b04b2146512bbb6ac0e3994e17f8a",
+      "fabric_explicit_npy_sha256": "3c27e6d292344d34786abc8395cea1a4f72b04b2146512bbb6ac0e3994e17f8a"
+    }
+  ],
+  "hierarchical_fixture": {
+    "haplotypes": 1024,
+    "variants": 4096,
+    "nodes": 2047,
+    "edges": 2046,
+    "levels": 11,
+    "stored_genotype_entries": 19839,
+    "vectors": 5,
+    "seed": 34,
+    "warmup": 1,
+    "timed": 30,
+    "records": [
+      {
+        "direction": "up",
+        "shape": [
+          5,
+          4096
+        ],
+        "exact_elements": 20480,
+        "numerical_mismatches": 0,
+        "signed_zero_bit_differences": 41,
+        "file_sha256": {
+          "pygrgl": "5c07302d2580e99e9b7e2f353d72f763977ed81aba2e912f12b809a93369f0ec",
+          "scipy-export": "da8cda953b809b28a61008114dc171532e615858c3f82a2543a15eaada52f27c"
+        }
+      },
+      {
+        "direction": "down",
+        "shape": [
+          5,
+          1024
+        ],
+        "exact_elements": 5120,
+        "numerical_mismatches": 0,
+        "signed_zero_bit_differences": 0,
+        "file_sha256": {
+          "pygrgl": "1b619db75105df14f78cf1f5d97591eb3e7e45d312a1ca65ca46bd43075563e0",
+          "scipy-export": "1b619db75105df14f78cf1f5d97591eb3e7e45d312a1ca65ca46bd43075563e0"
+        }
+      }
+    ]
+  }
+}

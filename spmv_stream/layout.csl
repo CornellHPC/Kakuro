@@ -1,0 +1,102 @@
+// layout.csl — SpMV y = A x with streaming x/y I/O, W x H PE grid.
+//
+// Same partition as cerebras/ (PE(px,py) holds A[py*R:(py+1)*R, px*C:(px+1)*C],
+// R = rows_per_PE, C = cols_per_PE). What changes is the I/O:
+//   x: the host streams x ONCE (memcpy streaming mode, color h2d) into row 0;
+//      PE(px,0) relays its C values onto x_color, which the routers multicast down
+//      column px (RAMP + SOUTH at every hop). Each PE runs a data task per x value
+//      and does that column's nonzeros as the value arrives (compute overlaps I/O).
+//   y: once a PE has all C values it joins the row reduce (fadds chain EAST, as in
+//      cerebras/). PE(W-1,py) adds the last partial into its y and sends it straight
+//      to the D2H stream (color d2h), so each PE row's y leaves as soon as that row
+//      is done. Nothing is copied into every PE and y never needs zeroing by the host.
+// SDK 2.10 (the default, MEMCPY_IDS = 1): get_params takes the color IDs; MEMCPY_IDS = 0 is the SDK 1.4.0 form
+// (colors), kept only to rebuild legacy SDK 1.4.0 numbers.
+
+param W: i16;
+param H: i16;
+param num_rows: i32;   // unused on device; declared so out.json carries it to the driver
+param num_cols: i32;
+param max_nnz: i16;
+param rows_per_PE: i16;
+param cols_per_PE: i16;
+
+// memcpy streaming colors (compile.py passes MEMCPYH2D_DATA_1_ID:2, MEMCPYD2H_DATA_1_ID:4)
+param MEMCPY_IDS: i16 = 1;
+param MEMCPYH2D_DATA_1_ID: i16;
+param MEMCPYD2H_DATA_1_ID: i16;
+
+const h2d_color: color = @get_color(MEMCPYH2D_DATA_1_ID);
+const d2h_color: color = @get_color(MEMCPYD2H_DATA_1_ID);
+
+const reduce_A_color: color = @get_color(0);
+const reduce_B_color: color = @get_color(1);
+const x_color:        color = @get_color(5);   // x broadcast down each column
+
+const memcpy = @import_module("<memcpy/get_params>", if (MEMCPY_IDS == 1) .{
+  .width = W,
+  .height = H,
+  .MEMCPYH2D_1 = MEMCPYH2D_DATA_1_ID,
+  .MEMCPYD2H_1 = MEMCPYD2H_DATA_1_ID,
+} else .{
+  .width  = W,
+  .height = H,
+  .MEMCPYH2D_1 = h2d_color,
+  .MEMCPYD2H_1 = d2h_color,
+});
+
+layout {
+  @set_rectangle(W, H);
+
+  // x broadcast routes: row 0 injects from its RAMP and also delivers to itself.
+  const RX_R_TX_R  = .{ .rx = .{RAMP},  .tx = .{RAMP} };
+  const RX_R_TX_RS = .{ .rx = .{RAMP},  .tx = .{RAMP, SOUTH} };
+  const RX_N_TX_RS = .{ .rx = .{NORTH}, .tx = .{RAMP, SOUTH} };
+  const RX_N_TX_R  = .{ .rx = .{NORTH}, .tx = .{RAMP} };
+
+  for (@range(i16, W)) |px| {
+    for (@range(i16, H)) |py| {
+      // Roles (row 0 relay, column 0 / W-1 ends of the reduce) are decided at run
+      // time from the PE coordinates, so the only program variants are memcpy's
+      // per-column params x the two reduce-color parities.
+      if (px % 2 == 0) {
+        @set_tile_code(px, py, "pe_program.csl", .{
+          .memcpy_params   = memcpy.get_params(px),
+          .W = W, .H = H, .max_nnz = max_nnz,
+          .rows_per_PE = rows_per_PE, .cols_per_PE = cols_per_PE,
+          .reduce_rx_color = reduce_B_color, .reduce_tx_color = reduce_A_color,
+          .x_color = x_color, .h2d_color = h2d_color, .d2h_color = d2h_color,
+        });
+        @set_color_config(px, py, reduce_A_color, .{ .routes = .{ .rx = .{RAMP}, .tx = .{EAST} } });
+        @set_color_config(px, py, reduce_B_color, .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+      } else {
+        @set_tile_code(px, py, "pe_program.csl", .{
+          .memcpy_params   = memcpy.get_params(px),
+          .W = W, .H = H, .max_nnz = max_nnz,
+          .rows_per_PE = rows_per_PE, .cols_per_PE = cols_per_PE,
+          .reduce_rx_color = reduce_A_color, .reduce_tx_color = reduce_B_color,
+          .x_color = x_color, .h2d_color = h2d_color, .d2h_color = d2h_color,
+        });
+        @set_color_config(px, py, reduce_B_color, .{ .routes = .{ .rx = .{RAMP}, .tx = .{EAST} } });
+        @set_color_config(px, py, reduce_A_color, .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+      }
+
+      if (H == 1) {
+        @set_color_config(px, py, x_color, .{ .routes = RX_R_TX_R });
+      } else if (py == 0) {
+        @set_color_config(px, py, x_color, .{ .routes = RX_R_TX_RS });
+      } else if (py == H - 1) {
+        @set_color_config(px, py, x_color, .{ .routes = RX_N_TX_R });
+      } else {
+        @set_color_config(px, py, x_color, .{ .routes = RX_N_TX_RS });
+      }
+    }
+  }
+
+  @export_name("row_indices",  [*]i32, true);
+  @export_name("col_indices",  [*]i32, true);
+  @export_name("nnz_count",    [*]i32, true);
+  @export_name("time_buf_u16", [*]u32, true);
+  @export_name("stat_buf",     [*]u32, true);
+  @export_name("arm", fn()void);
+}

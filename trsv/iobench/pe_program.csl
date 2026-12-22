@@ -1,0 +1,39 @@
+// pe_program.csl — memcpy bandwidth benchmark PE: a buffer and two trivial entry points.
+param memcpy_params;
+param N: u32;
+
+const sys_mod = @import_module("<memcpy/memcpy>", memcpy_params);
+
+var buf: [N]u32;
+var chk: [3]u32;
+var buf_ptr: [*]u32 = &buf;
+var chk_ptr: [*]u32 = &chk;
+
+// empty launch: measures the host->device command round trip
+fn touch() void {
+  sys_mod.unblock_cmd_stream();
+}
+
+// fingerprint the whole buffer so the host can verify the H2D landed:
+// chk[0] = XOR of all words, chk[1] = sum of the low 16-bit halves (cannot overflow
+// a u32 for N <= 65537), chk[2] = N. No reliance on integer overflow behaviour.
+fn checksum() void {
+  var x: u32 = 0;
+  var lo: u32 = 0;
+  var i: u32 = 0;
+  while (i < N) : (i += 1) {
+    x ^= buf[i];
+    lo += buf[i] & 0xFFFF;
+  }
+  chk[0] = x;
+  chk[1] = lo;
+  chk[2] = N;
+  sys_mod.unblock_cmd_stream();
+}
+
+comptime {
+  @export_symbol(buf_ptr, "buf");
+  @export_symbol(chk_ptr, "chk");
+  @export_symbol(touch);
+  @export_symbol(checksum);
+}

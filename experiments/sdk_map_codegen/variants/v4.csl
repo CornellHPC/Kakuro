@@ -1,0 +1,4 @@
+fn spmv_scatter(row_idx: i32, col_idx: i32,
+                y: [*]f32, x: [*]f32) void {
+  y_partial[@as(u16, row_idx)] += x_chunk[@as(u16, col_idx)];
+}

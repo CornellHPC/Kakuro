@@ -1,0 +1,10 @@
+ELAST3,c21,base,,total=44384,d=+0.00%,build=fN_f21g,chip_median=44156,err=+0.52%,ev_log=55.05,2026-12-13T19:06:23Z
+ELAST3,c21,pairld,pair:-1:27,total=43241,d=-2.58%,ev_log=55.05,2026-12-13T19:09:38Z
+ELAST3,c21,pairseq,pair:-0.5:25,total=43848,d=-1.21%,ev_log=55.05,2026-12-13T19:12:47Z
+ELAST3,c21,nz0,nz:0,total=34858,d=-21.46%,ev_log=55.05,2026-12-13T19:15:40Z
+ELAST3,c21,b05,base:0.5,total=41298,d=-6.95%,ev_log=55.05,2026-12-13T19:18:49Z
+ELAST3,c21,y0,y:0,total=43873,d=-1.15%,ev_log=55.05,2026-12-13T19:22:10Z
+ELAST3,c21,oth0,red:0,x:0,zlen:0,loc:0,tsit:0,total=43416,d=-2.18%,ev_log=55.05,2026-12-13T19:25:28Z
+ELAST3,c1,base,,total=126605,d=+0.00%,build=fN_c1,chip_median=126346,err=+0.20%,ev_log=55.05,2026-12-13T19:41:03Z
+ELAST3,c1,pairld,pair:-1:27,total=125115,d=-1.18%,ev_log=55.05,2026-12-13T19:56:10Z
+ELAST3,c1,pairseq,pair:-0.5:25,total=125585,d=-0.81%,ev_log=55.05,2026-12-13T20:11:19Z

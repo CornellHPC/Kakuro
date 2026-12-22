@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# cslc — run the SDK container's CSL compiler (Perlmutter, podman-hpc). Same mounts as cs_python.
+# If the image does not have `cslc` on its PATH, set CSLC_IN_CONTAINER to the full path
+# (find it with:  podman-hpc run --rm --entrypoint sh $CS_IMAGE -c 'which cslc; ls /cbcore/bin').
+IMAGE="${CS_IMAGE:-sha256:7e2e262d51698bd0601bf23943e58a3352dbc38165bb3d5c24b57ccf930c75ea}"
+command -v podman-hpc >/dev/null || { echo "ERROR: podman-hpc not in PATH" >&2; exit 1; }
+HERE=$(realpath "$(pwd)")
+# Mount the whole repo (kernels compile ../cerebras, benches read ../ modules and
+# repo-root matrices); CS_MOUNT overrides, e.g. a scratch dir holding big inputs.
+ROOT=$(realpath "${CS_MOUNT:-$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || echo "$HERE")}")
+TTY=-i; [[ -t 0 && -t 1 ]] && TTY=-it
+exec podman-hpc run --rm $TTY -v "${ROOT}:${ROOT}" -v "${TMPDIR:-/tmp}:/tmp" -w "${HERE}" \
+  --entrypoint "${CSLC_IN_CONTAINER:-cslc}" "${IMAGE}" "$@"

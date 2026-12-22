@@ -1,0 +1,368 @@
+{
+ "runs": [
+  {
+   "name": "chr21 f8 place",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/offq_place/dld_S755_chr21red8f_place/schedule.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr21red8f_place_20261126_013808.log",
+   "set": "fit",
+   "trim": 0
+  },
+  {
+   "name": "chr21 f128 place",
+   "A": "$DATA/chr21_red128_A.npz",
+   "cutoffs": "$DATA/chr21_red128_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/fill/dld_S755_chr21red128f_place/schedule.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr21red128f_place_20261126_013348.log",
+   "set": "fit",
+   "trim": 0
+  },
+  {
+   "name": "chr1 f8 place",
+   "A": "$DATA/chr1_red8_A.npz",
+   "cutoffs": "$DATA/chr1_red8_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/offq_place/dld_S755_chr1red8f_place/schedule.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr1red8f_place_20261126_012647.log",
+   "set": "fit",
+   "trim": 0
+  },
+  {
+   "name": "chr1 f32 place",
+   "A": "$DATA/chr1_red32_A.npz",
+   "cutoffs": "$DATA/chr1_red32_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/fill/dld_S755_chr1red32f_place/schedule.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr1red32f_place_20261126_011846.log",
+   "set": "fit",
+   "trim": 0
+  },
+  {
+   "name": "chr21 f32 place",
+   "A": "$DATA/chr21_red32_A.npz",
+   "cutoffs": "$DATA/chr21_red32_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/fill/dld_S755_chr21red32f_place/schedule.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr21red32f_place_20261126_020001.log",
+   "set": "test",
+   "trim": 0
+  },
+  {
+   "name": "chr9 f8 place (unseen)",
+   "A": "$DATA/chr9_red8_A.npz",
+   "cutoffs": "$DATA/chr9_red8_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/fc/dld_S755_chr9red8fc_place/schedule.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr9red8fc_place_20261126_015000.log",
+   "set": "test",
+   "trim": 0
+  },
+  {
+   "name": "chr9 f8 tail (unseen)",
+   "A": "$DATA/chr9_red8_A.npz",
+   "cutoffs": "$DATA/chr9_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr9red8fc_tail_20261126_015500.log",
+   "set": "test",
+   "trim": 0
+  },
+  {
+   "name": "chr21 c9 square, wait+trim",
+   "A": "$DATA/chr21_red32_c9_A.npz",
+   "cutoffs": "$DATA/chr21_red32_c9_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/var_superpe_hw7/dld_S755_chr21r32c9_ta3/schedule.npz",
+   "layout": "square:755",
+   "stagger": [
+    0,
+    0
+   ],
+   "log": "$LOGS/offq_dld_S755_chr21r32c9_ta3_20261126_014549.log",
+   "set": "test",
+   "trim": 656
+  },
+  {
+   "name": "chr21 f8 square, wait+trim",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/var_superpe_hw7/dld_S755_chr21_ta3/schedule.npz",
+   "layout": "square:755",
+   "stagger": [
+    0,
+    0
+   ],
+   "log": "$LOGS/offq_dld_S755_chr21_ta3_20261126_022103.log",
+   "set": "test",
+   "trim": 656
+  },
+  {
+   "name": "chr1 f8 square, wait+trim",
+   "A": "$DATA/chr1_red8_A.npz",
+   "cutoffs": "$DATA/chr1_red8_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/var_superpe_hw7/dld_S755_chr1_ta3/schedule.npz",
+   "layout": "square:755",
+   "stagger": [
+    0,
+    0
+   ],
+   "log": "$LOGS/offq_dld_S755_chr1_ta3_20261126_022443.log",
+   "set": "test",
+   "trim": 656
+  },
+  {
+   "name": "chr21 c9 AUX ROWS, wait",
+   "A": "$DATA/chr21_red32_c9_A.npz",
+   "cutoffs": "$DATA/chr21_red32_c9_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/var_superpe_hw7/dld_S755_chr21r32c9_auxr14a3/schedule.npz",
+   "layout": "auxr:810:14",
+   "stagger": [
+    0,
+    0
+   ],
+   "log": "$LOGS/offq_dld_S755_chr21r32c9_auxr14a3_20261126_014149.log",
+   "set": "test",
+   "trim": 656
+  },
+  {
+   "name": "chr21 f8 AUX ROWS, wait",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/var_superpe_hw7/dld_S755_chr21_auxr14a3/schedule.npz",
+   "layout": "auxr:810:14",
+   "stagger": [
+    0,
+    0
+   ],
+   "log": "$LOGS/offq_dld_S755_chr21_auxr14a3_20261126_020942.log",
+   "set": "test",
+   "trim": 656
+  },
+  {
+   "name": "chr1 f8 AUX ROWS, wait",
+   "A": "$DATA/chr1_red8_A.npz",
+   "cutoffs": "$DATA/chr1_red8_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/var_superpe_hw7/dld_S755_chr1_auxr28a3/schedule.npz",
+   "layout": "auxr:783:28",
+   "stagger": [
+    0,
+    0
+   ],
+   "log": "$LOGS/offq_dld_S755_chr1_auxr28a3_20261126_021342.log",
+   "set": "test",
+   "trim": 656
+  },
+  {
+   "name": "chr1 f32 square, wait+trim",
+   "A": "$DATA/chr1_red32_A.npz",
+   "cutoffs": "$DATA/chr1_red32_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/var_superpe_hw7/dld_S755_chr1r32_ta3/schedule.npz",
+   "layout": "square:755",
+   "stagger": [
+    0,
+    0
+   ],
+   "log": "$LOGS/offq_dld_S755_chr1r32_ta3_20261126_033545.log",
+   "set": "test",
+   "trim": 656
+  },
+  {
+   "name": "chr9 f128 collapsed (unseen)",
+   "A": "$DATA/chr9_red128_c9_A.npz",
+   "cutoffs": "$DATA/chr9_red128_c9_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/var_superpe_hw7/dld_S755_chr9auto_f128c9/schedule.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr9auto_f128c9_20261126_035207.log",
+   "set": "test",
+   "trim": 0
+  },
+  {
+   "name": "chr1 f32 AUX ROWS, wait",
+   "A": "$DATA/chr1_red32_A.npz",
+   "cutoffs": "$DATA/chr1_red32_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/var_superpe_hw7/dld_S755_chr1r32_auxr28a3/schedule.npz",
+   "layout": "auxr:783:28",
+   "stagger": [
+    0,
+    0
+   ],
+   "log": "$LOGS/offq_dld_S755_chr1r32_auxr28a3_20261126_034346.log",
+   "set": "test",
+   "trim": 656
+  },
+  {
+   "name": "chr21 f8 AUX COLS",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/aux3/dld_S755_chr21aux3_place/schedule.npz",
+   "layout": "aux:755:28",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr21aux3_place_20261126_042942.log",
+   "set": "test",
+   "trim": 656
+  },
+  {
+   "name": "chr1 f8 AUX COLS",
+   "A": "$DATA/chr1_red8_A.npz",
+   "cutoffs": "$DATA/chr1_red8_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/aux3/dld_S755_chr1aux3_place/schedule.npz",
+   "layout": "aux:755:28",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr1aux3_place_20261126_043322.log",
+   "set": "test",
+   "trim": 656
+  },
+  {
+   "name": "chr21 f32 AUX COLS",
+   "A": "$DATA/chr21_red32_A.npz",
+   "cutoffs": "$DATA/chr21_red32_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/aux3/dld_S755_chr21r32aux_place/schedule.npz",
+   "layout": "aux:755:28",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr21r32aux_place_20261126_044043.log",
+   "set": "test",
+   "trim": 656
+  },
+  {
+   "name": "chr21 f8 AUX COLS tail",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "aux:755:28",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "log": "$LOGS/offq_dld_S755_chr21aux3_tail_20261126_044424.log",
+   "set": "test",
+   "trim": 656
+  },
+  {
+   "name": "chr21 f8 tail 1024",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 114181,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr21 f8 tail 512",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 113417,
+   "chunk": 512,
+   "set": "test"
+  },
+  {
+   "name": "chr21 f8 tail 256",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "tail",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 114690,
+   "chunk": 256,
+   "set": "fit"
+  },
+  {
+   "name": "chr21 f8 center 1024",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "center:256:128:32",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 92455,
+   "chunk": 1024,
+   "set": "test"
+  },
+  {
+   "name": "chr21 f8 center 512",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "center:256:128:32",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 92161,
+   "chunk": 512,
+   "set": "test"
+  },
+  {
+   "name": "chr21 f8 center 256",
+   "A": "$DATA/chr21_red8_A.npz",
+   "cutoffs": "$DATA/chr21_red8_cutoffs.npy",
+   "spec": "center:256:128:32",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 92148,
+   "chunk": 256,
+   "set": "fit"
+  }
+ ]
+}

@@ -1,0 +1,130 @@
+{
+ "runs": [
+  {
+   "name": "chr1 f32 square wait+trim",
+   "A": "$DATA/chr1_red32_A.npz",
+   "cutoffs": "$DATA/chr1_red32_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/sched_new/place_chr1red32f.npz",
+   "layout": "square:755",
+   "stagger": [
+    0,
+    0
+   ],
+   "hw": 153426,
+   "set": "test",
+   "trim": 656
+  },
+  {
+   "name": "chr1 f32 AUX ROWS wait",
+   "A": "$DATA/chr1_red32_A.npz",
+   "cutoffs": "$DATA/chr1_red32_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/sched_new/place_chr1r32auxr28.npz",
+   "layout": "auxr:783:28",
+   "stagger": [
+    0,
+    0
+   ],
+   "hw": 123400,
+   "set": "test",
+   "trim": 656
+  },
+  {
+   "name": "chr9 fill 8 (ladder rung)",
+   "A": "$DATA/chr9_red8_A.npz",
+   "cutoffs": "$DATA/chr9_red8_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/sched_new/auto_chr9/autofill_F8.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 124601,
+   "set": "test",
+   "trim": 0
+  },
+  {
+   "name": "chr9 fill 16 (ladder rung)",
+   "A": "$DATA/chr9_red16_A.npz",
+   "cutoffs": "$DATA/chr9_red16_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/sched_new/auto_chr9/autofill_F16.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 112943,
+   "set": "test",
+   "trim": 0
+  },
+  {
+   "name": "chr9 fill 32 (ladder rung)",
+   "A": "$DATA/chr9_red32_A.npz",
+   "cutoffs": "$DATA/chr9_red32_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/sched_new/auto_chr9/autofill_F32.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 104120,
+   "set": "test",
+   "trim": 0
+  },
+  {
+   "name": "chr9 fill 64 (ladder rung)",
+   "A": "$DATA/chr9_red64_A.npz",
+   "cutoffs": "$DATA/chr9_red64_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/sched_new/auto_chr9/autofill_F64.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 97129,
+   "set": "test",
+   "trim": 0
+  },
+  {
+   "name": "chr9 fill 128 (ladder rung)",
+   "A": "$DATA/chr9_red128_A.npz",
+   "cutoffs": "$DATA/chr9_red128_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/sched_new/auto_chr9/autofill_F128.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 92601,
+   "set": "test",
+   "trim": 0
+  },
+  {
+   "name": "chr9 fill 128 collapsed c9",
+   "A": "$WORK/superpe_hw/sched_new/auto_chr9/autofill_F128_c9_A.npz",
+   "cutoffs": "$WORK/superpe_hw/sched_new/auto_chr9/autofill_F128_c9_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/sched_new/auto_chr9/autofill_F128_c9.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 89812,
+   "set": "test",
+   "trim": 0
+  },
+  {
+   "name": "chr9 fill 128 collapsed c10",
+   "A": "$WORK/superpe_hw/sched_new/auto_chr9/autofill_F128_c10_A.npz",
+   "cutoffs": "$WORK/superpe_hw/sched_new/auto_chr9/autofill_F128_c10_cutoffs.npy",
+   "spec": "file:$WORK/superpe_hw/sched_new/auto_chr9/autofill_F128_c10.npz",
+   "layout": "square:755",
+   "stagger": [
+    2.55,
+    2.15
+   ],
+   "hw": 89908,
+   "set": "test",
+   "trim": 0
+  }
+ ]
+}

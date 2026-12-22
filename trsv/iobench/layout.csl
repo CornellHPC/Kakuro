@@ -1,0 +1,22 @@
+// layout.csl — host<->device memcpy bandwidth benchmark (Experiment 2).
+// W x H PEs, each with a buf[N] u32. The kernel does nothing; the host times
+// memcpy_h2d / memcpy_d2h of `buf` for several sizes and the round trip of an
+// empty launch. Compile once per --channels value.
+param W: i16;
+param H: i16;
+param N: u32;
+
+const memcpy = @import_module("<memcpy/get_params>", .{ .width = W, .height = H });
+
+layout {
+  @set_rectangle(W, H);
+  for (@range(i16, W)) |px| {
+    for (@range(i16, H)) |py| {
+      @set_tile_code(px, py, "pe_program.csl", .{ .memcpy_params = memcpy.get_params(px), .N = N });
+    }
+  }
+  @export_name("buf", [*]u32, true);
+  @export_name("chk", [*]u32, true);
+  @export_name("touch", fn()void);
+  @export_name("checksum", fn()void);
+}

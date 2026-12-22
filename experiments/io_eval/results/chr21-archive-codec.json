@@ -1,0 +1,77 @@
+{
+  "job": "wsjob-sm49qxhr5iu4zdhwnsxpsp",
+  "completed_tiles": 40,
+  "stopped_before_matched_baseline": true,
+  "original": {
+    "sha256": "83c5d4bb5452f8bb61649138115ee3babe85ac6ec7495fadc4ae6de53b2837b8",
+    "bytes": 10860597017
+  },
+  "writer": {
+    "format": "spmv-packed-bands-zstd-v1",
+    "direction": "gtw",
+    "source_shape": [
+      400000,
+      2502559
+    ],
+    "stored_nnz": 10550430891,
+    "source_member_crc32": {
+      "indices": "9e526053",
+      "indptr": "ae6dee1c",
+      "data": "be3123ec"
+    },
+    "geometry": {
+      "width": 755,
+      "height": 1170,
+      "r": 225,
+      "c": 133,
+      "bits": 8,
+      "words": 857,
+      "max_nnz": 1714
+    },
+    "stored_bytes": 10906667406,
+    "elapsed_s": 2324.4697592020966,
+    "peak_rss_bytes": 906084352
+  },
+  "codec_tile": [
+    {
+      "chromosome": 21,
+      "direction": "gtw",
+      "tile": [
+        1,
+        1
+      ],
+      "bands": 12,
+      "exact_frames": 12,
+      "original_bytes": 264979548,
+      "encoded_bytes": 264979548,
+      "device_bytes": 3016980720,
+      "device_sha256": "119c6a75ef8705edebd15d3351ea879b9bb693c6ee3a6a11db7d838c81f9ee3e",
+      "binding": "0.25.0",
+      "zstd_version": [
+        1,
+        5,
+        7
+      ]
+    },
+    {
+      "chromosome": 21,
+      "direction": "gtw",
+      "tile": [
+        1,
+        1
+      ],
+      "bands": 12,
+      "exact_frames": 0,
+      "original_bytes": 264979548,
+      "encoded_bytes": 266159686,
+      "device_bytes": 3016980720,
+      "device_sha256": "119c6a75ef8705edebd15d3351ea879b9bb693c6ee3a6a11db7d838c81f9ee3e",
+      "binding": "0.23.0",
+      "zstd_version": [
+        1,
+        5,
+        6
+      ]
+    }
+  ]
+}

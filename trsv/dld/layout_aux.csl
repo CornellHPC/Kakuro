@@ -1,0 +1,250 @@
+// layout_aux.csl — DLD sparse triangular solve with auxiliary join columns (trsv/dld/aux_geom.py has the design,
+// the same geometry in Python and a route checker; keep the two in step).
+//
+//   x = (I - N)^{-1} b~   on a W x S PE grid: W PE columns of which M are auxiliary (0, GA + 1, 2 (GA + 1), ..., and
+//   W - 1), S = W - M classes, one per remaining column, and one PE row per class.
+//   PE(x, y), x a class column of class cx = x - x / (GA + 1) - 1, holds N[i, j] with pi(j) = cx, pi(i) = y.
+//
+// Lane y (PE row y):
+//   D = PE(X(y), y), X(c) = c + c / GA + 1   the diagonal: gets the reduced piece from R, adds its own part,
+//                                            local solve, multicast down its column
+//   R = PE(e_r, y), e_r the auxiliary column nearest to X(y)   joins the two halves and sends the piece to D
+//   class PEs       chain away from R into the auxiliary PE at the far end of their segment, skipping D
+//   auxiliary PEs   join their segment with the auxiliary chain from further out, send towards R past the class PEs
+// No PE runs more than two streams per row (the square layout: three on every leader and on the diagonal).
+//
+// Colors (one binding on every PE): C0, C1 class chain (by position q in the chain: send C[q % 2], receive
+// C[(q + 1) % 2]); L0, L1 auxiliary chain (west of R: e_k sends L[k % 2]; east of R: L[(k + 1) % 2]); XD from R to D;
+// BC column multicast.
+
+param W: i16;
+param S: i16;
+param GA: i16;
+param CHUNK: u16;
+param R: u16;
+param NR: u16;
+param MAX_NNZ: u16;
+param MAX_SLOTS: u16;
+param MAX_CH: u16;
+param MAX_X: u16;
+param MAX_Y: u16;
+param XC: u16;
+param MAX_LOC: u16;
+param VALUED: u16;
+param MAX_TS: u16;
+param PROF: u16;
+param COLBUF: u16;
+param XTAB: u16;
+param IO16: u16;
+param ALIGN: u16;
+param ALIGNX: u16;
+
+const C0: color = @get_color(0);
+const C1: color = @get_color(1);
+const L0: color = @get_color(2);
+const L1: color = @get_color(3);
+const BC: color = @get_color(4);
+const XD: color = @get_color(5);
+
+const GP: i16 = GA + 1;
+const M: i16 = (W - 2) / GP + 2;         // auxiliary columns: 0, GP, 2 GP, ... below W - 1, and W - 1
+
+const memcpy = @import_module("<memcpy/get_params>", .{
+  .width  = W,
+  .height = S,
+});
+
+fn cpar(q: i16) color {
+  return if (q % 2 == 0) C0 else C1;
+}
+fn lpar(k: i16) color {
+  return if (k % 2 == 0) L0 else L1;
+}
+fn is_aux(x: i16) bool {
+  return (x == W - 1) or (x % GP == 0);
+}
+fn aux_west(x: i16) i16 {                // index of the auxiliary column at or west of x
+  return if (x == W - 1) M - 1 else x / GP;
+}
+fn aux_col(k: i16) i16 {
+  return if (k == M - 1) W - 1 else k * GP;
+}
+
+layout {
+  @comptime_assert(S == W - M);
+  @set_rectangle(W, S);
+
+  for (@range(i16, S)) |py| {
+    // ---- lane geometry (one PE row) ----
+    const xd: i16 = py + py / GA + 1;
+    const sd: i16 = aux_west(xd);
+    const dw: i16 = xd - aux_col(sd);
+    const de: i16 = aux_col(sd + 1) - xd;
+    const r: i16 = if (dw <= de) sd else sd + 1;
+    const xr: i16 = aux_col(r);
+
+    for (@range(i16, W)) |px| {
+      @set_tile_code(px, py, "pe_program_aux.csl", .{
+        .memcpy_params = memcpy.get_params(px),
+        .W = W, .S = S, .GA = GA, .CHUNK = CHUNK, .R = R, .NR = NR,
+        .MAX_NNZ = MAX_NNZ, .MAX_SLOTS = MAX_SLOTS, .MAX_CH = MAX_CH, .MAX_X = MAX_X, .MAX_Y = MAX_Y, .XC = XC,
+        .MAX_LOC = MAX_LOC, .VALUED = VALUED, .MAX_TS = MAX_TS, .PROF = PROF, .COLBUF = COLBUF,
+        .XTAB = XTAB, .IO16 = IO16, .ALIGN = ALIGN, .ALIGNX = ALIGNX, .TR = 0,
+      });
+
+      // per-PE geometry written out (no helper calls in the 550k-PE loop: they dominate the compile time)
+      const paux: bool = (px == W - 1) or (px % GP == 0);
+      const ps: i16 = if (px == W - 1) M - 1 else px / GP;             // index of the auxiliary column at or west
+      const pa: i16 = if (ps == M - 1) W - 1 else ps * GP;             // that column
+      const pb: i16 = if (ps + 1 >= M - 1) W - 1 else (ps + 1) * GP;   // the next auxiliary column east
+      const pw: i16 = if (ps == 0) 0 else (ps - 1) * GP;               // the previous one west (ps >= 1)
+
+      if (paux) {
+        const k: i16 = ps;
+        if (k == r) {
+          // R: the auxiliary chains of both sides in, the piece out to D
+          if (r >= 1) {
+            @set_color_config(px, py, lpar(r + 1), .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+          }
+          if (r <= M - 2) {
+            @set_color_config(px, py, lpar(r), .{ .routes = .{ .rx = .{EAST}, .tx = .{RAMP} } });
+          }
+          if (xd < xr) {
+            @set_color_config(px, py, XD, .{ .routes = .{ .rx = .{RAMP}, .tx = .{WEST} } });
+          } else {
+            @set_color_config(px, py, XD, .{ .routes = .{ .rx = .{RAMP}, .tx = .{EAST} } });
+          }
+        } else if (k < r) {
+          // west of R: segment (e_k, e_k+1) chains west into this PE; the auxiliary chain goes east
+          const a: i16 = pa;
+          const b: i16 = pb;
+          const nmem: i16 = (b - a - 1) - (if (a < xd and xd < b) @as(i16, 1) else @as(i16, 0));
+          if (nmem > 0) {
+            @set_color_config(px, py, cpar(nmem - 1), .{ .routes = .{ .rx = .{EAST}, .tx = .{RAMP} } });
+          }
+          if (k >= 1) {
+            @set_color_config(px, py, lpar(k - 1), .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+          }
+          @set_color_config(px, py, lpar(k), .{ .routes = .{ .rx = .{RAMP}, .tx = .{EAST} } });
+        } else {
+          // east of R: segment (e_k-1, e_k) chains east into this PE; the auxiliary chain goes west
+          const a: i16 = pw;
+          const b: i16 = pa;
+          const nmem: i16 = (b - a - 1) - (if (a < xd and xd < b) @as(i16, 1) else @as(i16, 0));
+          if (nmem > 0) {
+            @set_color_config(px, py, cpar(nmem - 1), .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+          }
+          if (k <= M - 2) {
+            @set_color_config(px, py, lpar(k), .{ .routes = .{ .rx = .{EAST}, .tx = .{RAMP} } });
+          }
+          @set_color_config(px, py, lpar(k + 1), .{ .routes = .{ .rx = .{RAMP}, .tx = .{WEST} } });
+        }
+      } else {
+        const west: bool = px < xr;
+        const s: i16 = ps;
+        const a: i16 = pa;
+        const b: i16 = pb;
+        const in_seg_d: bool = (a < xd) and (xd < b);
+        // the auxiliary chain of this side passes on its way to R
+        if (west) {
+          @set_color_config(px, py, lpar(s), .{ .routes = .{ .rx = .{WEST}, .tx = .{EAST} } });
+        } else {
+          @set_color_config(px, py, lpar(s + 2), .{ .routes = .{ .rx = .{EAST}, .tx = .{WEST} } });
+        }
+        if (px == xd) {
+          // D: the piece from R; the class chain of its segment passes (from the R side to the far end)
+          if (xd < xr) {
+            @set_color_config(px, py, XD, .{ .routes = .{ .rx = .{EAST}, .tx = .{RAMP} } });
+          } else {
+            @set_color_config(px, py, XD, .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+          }
+          const up: i16 = if (west) (b - 1 - px) else (px - a - 1);     // class PEs between D and the R end
+          if (up > 0) {
+            if (west) {
+              @set_color_config(px, py, cpar(up - 1), .{ .routes = .{ .rx = .{EAST}, .tx = .{WEST} } });
+            } else {
+              @set_color_config(px, py, cpar(up - 1), .{ .routes = .{ .rx = .{WEST}, .tx = .{EAST} } });
+            }
+          }
+        } else {
+          // member: position q in the chain that runs away from R
+          var q: i16 = 0;
+          if (west) {
+            q = (b - 1 - px) - (if (px < xd and xd < b) @as(i16, 1) else @as(i16, 0));
+            @set_color_config(px, py, cpar(q), .{ .routes = .{ .rx = .{RAMP}, .tx = .{WEST} } });
+            if (q > 0) {
+              @set_color_config(px, py, cpar(q + 1), .{ .routes = .{ .rx = .{EAST}, .tx = .{RAMP} } });
+            }
+          } else {
+            q = (px - a - 1) - (if (a < xd and xd < px) @as(i16, 1) else @as(i16, 0));
+            @set_color_config(px, py, cpar(q), .{ .routes = .{ .rx = .{RAMP}, .tx = .{EAST} } });
+            if (q > 0) {
+              @set_color_config(px, py, cpar(q + 1), .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+            }
+          }
+          // between R and D: R's piece for D passes
+          if (in_seg_d and xd < px and px < xr) {
+            @set_color_config(px, py, XD, .{ .routes = .{ .rx = .{EAST}, .tx = .{WEST} } });
+          }
+          if (in_seg_d and xr < px and px < xd) {
+            @set_color_config(px, py, XD, .{ .routes = .{ .rx = .{WEST}, .tx = .{EAST} } });
+          }
+        }
+
+        // ---- column multicast of this class column, root at PE row cy ----
+        const cy: i16 = px - px / GP - 1;
+        if (S > 1) {
+          if (py == cy) {
+            if (py == 0) {
+              @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{RAMP}, .tx = .{SOUTH} } });
+            } else if (py == S - 1) {
+              @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{RAMP}, .tx = .{NORTH} } });
+            } else {
+              @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{RAMP}, .tx = .{NORTH, SOUTH} } });
+            }
+          } else if (py < cy) {
+            if (py == 0) {
+              @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{SOUTH}, .tx = .{RAMP} } });
+            } else {
+              @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{SOUTH}, .tx = .{RAMP, NORTH} } });
+            }
+          } else {
+            if (py == S - 1) {
+              @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{NORTH}, .tx = .{RAMP} } });
+            } else {
+              @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{NORTH}, .tx = .{RAMP, SOUTH} } });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // host-written tables
+  @export_name("nz_slot",  [*]i32, true);
+  @export_name("nz_val",   [*]f32, true);
+  @export_name("nz_seg",   [*]i32, true);
+  @export_name("red_pos",  [*]i32, true);
+  @export_name("red_seg",  [*]i32, true);
+  @export_name("len_row",  [*]i32, true);
+  @export_name("len_col",  [*]i32, true);
+  @export_name("need",     [*]i32, true);
+  @export_name("q_row",    [*]i32, true);
+  @export_name("q_col",    [*]i32, true);
+  @export_name("loc_pair", [*]u32, true);
+  @export_name("loc_val",  [*]f32, true);
+  @export_name("loc_seg",  [*]i32, true);
+  @export_name("x_local",  [*]f32, true);
+  @export_name("x_pos",    [*]i32, true);
+  @export_name("x_seg",    [*]i32, true);
+  @export_name("y_pos",    [*]i32, true);
+  @export_name("y_seg",    [*]i32, true);
+  // device-written outputs
+  @export_name("y_local",  [*]f32, true);
+  @export_name("y_half",   [*]f16, true);
+  @export_name("x_half",   [*]f16, true);
+  @export_name("time_buf", [*]u32, true);
+  @export_name("prof_buf", [*]u32, true);
+  @export_name("dld_solve", fn()void);
+  @export_name("dld_init", fn()void);
+}

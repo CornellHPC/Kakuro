@@ -1,0 +1,17 @@
+# sealed_prgo_eb31605.txt: predictions of the prior-map pairs on the wafer start, committed before any of their
+# launches (commit 79027f3, 2026-12-15 04:30 UTC; first launch 04:31:11 UTC). Builds by prgo_batch.sh (frozen square kernel eb31605): the level-set mapping
+# (unreduced matrix, --classes cyclic --rounds level, CHUNK 1024) with the go flags of every final single-solve build
+# (--go-start 16384 --align 2.27,2.18 --fifo-pad). Launched as pairs with our final builds from the set cmp
+# (cmp_jobs2.spec: pg21 / pgkg / pg1f, _prior and _ours, 12 solves behind a barrier).
+#
+# Columns: ABL_PRED, build, model, lane-model cycles, bound P, note (abl_pred.py; lane constants sdk210bo, floors
+# calibrated on byte-offset logs). The lane model takes an aligned start (stagger 0) for a wafer-start build; the
+# host-start prior builds of the ladder had a launch stagger, so these rows are new predictions, not copies:
+#   abl21_prior 162,173 -> abl21_prior_go 160,580; abl_kgp_prior 127,235 -> 125,031; abl_chr1f_prior 316,207 -> 316,387.
+ABL_PRED,abl21_prior_go,lane bo-fit,160580,62884,CHUNK 1024 levels start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl_kgp_prior_go,lane bo-fit,125031,54960,CHUNK 1024 levels start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+ABL_PRED,abl_chr1f_prior_go,lane bo-fit,316387,143532,CHUNK 1024 levels start aligned (stagger 0) floors cs3 calibrated on byte-offset logs
+#
+# The other side of each pair, sealed before (sealed_abl_388c964.txt), unchanged:
+#   abl21_go 45,025 (P 25,021); abl_kgp_ours 48,074 (P 27,205); abl_chr1f_go 125,383 (P 72,564).
+# Job names of the pairs: pg21_prior, pg21_ours, pgkg_prior, pgkg_ours, pg1f_prior, pg1f_ours.

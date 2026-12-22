@@ -1,0 +1,44 @@
+{
+    "sdk": "2.10.1",
+    "execution": "Neocortex local fabric simulator",
+    "samples": 12,
+    "grid": [
+        4,
+        4
+    ],
+    "steps": 11,
+    "seed": 2024,
+    "pair": [
+        {
+            "run": "lz0:15:1e-06:8",
+            "j": "1",
+            "fp64": "1.409808319e-07",
+            "device": "1.971633336e-07"
+        },
+        {
+            "run": "lz0:15:1e-06:8",
+            "j": "2",
+            "fp64": "1.063491985e-07",
+            "device": "1.053347223e-07"
+        },
+        {
+            "run": "lz0:15:1e-06:8",
+            "j": "3",
+            "fp64": "1.172088524e-07",
+            "device": "2.367347266e-07"
+        }
+    ],
+    "checked": {
+        "run": "lz0:15:1e-06:8",
+        "components": "3",
+        "eigenvalue_checks": "3",
+        "residual_checks": "3",
+        "seconds": "4.829408",
+        "residual_backend": "both",
+        "fp64_residual_s": "0.000471",
+        "device_residual_s": "4.825447"
+    },
+    "same_lam_vec_xrows": true,
+    "separate_worker": "device-residual.8tEkJWK8",
+    "paired_worker": "residual-pair.WQUvbP76"
+}

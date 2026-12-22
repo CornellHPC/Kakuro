@@ -1,0 +1,30 @@
+# Ablation ladder: lane-model predictions and bound P with the PRIOR constants, computed 2026-12-13 16:43-17:14 UTC,
+# before any ladder rung ran on the CS-3 (abl/results.txt and abl/results_op.txt held no result at 17:13:54 UTC).
+# Rungs: the built chr21 400k and 1000G chr1 rungs + chr21 operator rungs. The chr1 400k rungs follow from the same
+# constants (abl_predrun.sh prior), possibly after their runs.
+# Constants (committed before, f88f475): element-index rungs the sdk210 lane set; byte-offset rungs the sdk210 set
+# with the apply unit scaled by the simulator's loop cost, LF_CMAP = 16.08 x 15 / 17 = 14.19. Bound floors: cs3 for
+# element-index rungs; cs3:a=15:p=6 for byte-offset rungs (a = 15 confirmed on the CS-3 by opbench 2026-12-13; p = 6
+# from the simulator, PROVISIONAL until opbench A2 runs).
+# abl_pred.py of this commit (the packed-index rung abl21_pk is an element-index build: recomputed 17:13 UTC with the
+# element constants after the classification fix; the first pass had given it the byte-offset unit: 166768 / 59844).
+# Columns: name, model, lane-model total (cycles; v1: predict_trsv's v1 model), bound P (cycles), build notes.
+# The lane model has no term for --align or the go start: place / align / go share one prediction (same schedule).
+ABL_PRED,abl21_align,lane sdk210 C_MAP 14.19,47755,24352,CHUNK 1024 schedule.npz floors cs3:a=15:p=6 PROVISIONAL
+ABL_PRED,abl21_base,lane sdk210,167266,60527,CHUNK 1024 cyclic floors cs3
+ABL_PRED,abl21_bo,lane sdk210 C_MAP 14.19,166768,59844,CHUNK 1024 cyclic floors cs3:a=15:p=6 PROVISIONAL
+ABL_PRED,abl21_coll,lane sdk210 C_MAP 14.19,70274,31201,CHUNK 1024 cyclic floors cs3:a=15:p=6 PROVISIONAL
+ABL_PRED,abl21_fill,lane sdk210 C_MAP 14.19,84546,36251,CHUNK 1024 cyclic floors cs3:a=15:p=6 PROVISIONAL
+ABL_PRED,abl21_go,lane sdk210 C_MAP 14.19,47755,24352,CHUNK 1024 schedule.npz floors cs3:a=15:p=6 PROVISIONAL
+ABL_PRED,abl21_merge,lane sdk210,167266,60527,CHUNK 1024 cyclic floors cs3
+ABL_PRED,abl21_pk,lane sdk210,167266,60527,CHUNK 1024 cyclic floors cs3
+ABL_PRED,abl21_place,lane sdk210 C_MAP 14.19,47755,24352,CHUNK 1024 schedule.npz floors cs3:a=15:p=6 PROVISIONAL
+ABL_PRED,abl21_prior,lane sdk210 C_MAP 14.19,162299,59141,CHUNK 1024 levels floors cs3:a=15:p=6 PROVISIONAL
+ABL_PRED,abl_kgp_bo,lane sdk210 C_MAP 14.19,130304,53989,CHUNK 1024 cyclic floors cs3:a=15:p=6 PROVISIONAL
+ABL_PRED,abl_kgp_ours,lane sdk210 C_MAP 14.19,50987,26832,CHUNK 1024 schedule.npz floors cs3:a=15:p=6 PROVISIONAL
+ABL_PRED,abl_kgp_prior,lane sdk210 C_MAP 14.19,126420,53937,CHUNK 1024 levels floors cs3:a=15:p=6 PROVISIONAL
+ABL_PRED,op21_dn,no lane form (DOWN / fused / mirror rung: lane model of a solve system only),-,-,-
+ABL_PRED,op21_fused,no lane form (DOWN / fused / mirror rung: lane model of a solve system only),-,-,-
+ABL_PRED,op21_up,lane sdk210 C_MAP 14.19,47755,24352,CHUNK 1024 schedule.npz floors cs3:a=15:p=6 PROVISIONAL
+ABL_PRED,op_kgp_dn,no lane form (DOWN / fused / mirror rung: lane model of a solve system only),-,-,-
+ABL_PRED,abl21_v1,v1 model (predict_trsv),659923,-,CHUNK 2048

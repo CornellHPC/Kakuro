@@ -1,0 +1,56 @@
+{
+  "chr1_400k": {
+    "samples": 400000,
+    "mutations": 17083232,
+    "nodes": 32951213,
+    "seed": 2024,
+    "grg_sha256": "c585793baf6d31c5683f62c88d04be20ac4233afa6afe07ae01d3236e0c1a5e3",
+    "allele_counts_int32_sha256": "a8cd40ec651ee8b7899f0380f5728205abc4f138f8c7269b1b939273e83ddb46",
+    "up": {
+      "vectors_int8_sha256": "714613f0d56d55b7fb9b7cfb874c86d8467556940d3038392a84c1037739eb75",
+      "vectors_float32_sha256": "5a511859d5fc7b57235d24331efcce6111a0e15f886670cbb7e3bdf53cbc4522",
+      "expected_float64_sha256": "9900c7b59ec8c9644d1dcc2c102cadcb28520bec3d7f19319328484bdd113cc3"
+    },
+    "down": {
+      "vectors_int8_sha256": "c7f0b0c75aaa8d0d5753dc791499ad68bbaea61b5f27daf8c4a0bbc284e6e33c",
+      "vectors_float32_sha256": "015b84fe34dd86fd7002931dce431d07d6ce59d3a2acc87dcfd1f59c8b0f4ab5",
+      "expected_float64_sha256": "97ee682e3b2b61a6c0d3c6f931cff33942af222f0595ebba23333773cf740617"
+    }
+  },
+  "chr21_400k": {
+    "samples": 400000,
+    "mutations": 2502559,
+    "nodes": 6088637,
+    "seed": 2024,
+    "grg_sha256": "6b998c5c372155c75f756d1943ae7846b0d7ca8f0f88f8221c20611210bc8fee",
+    "allele_counts_int32_sha256": "aec85a15c2b1d949c7ed24a9088ae8c6b6e3d636bdee6c5c5bd759481e8dc737",
+    "up": {
+      "vectors_int8_sha256": "714613f0d56d55b7fb9b7cfb874c86d8467556940d3038392a84c1037739eb75",
+      "vectors_float32_sha256": "5a511859d5fc7b57235d24331efcce6111a0e15f886670cbb7e3bdf53cbc4522",
+      "expected_float64_sha256": "4f43148a42cfda533ef4dbee70f4982e13761e1b48996dcf954a5a58d2b07d0f"
+    },
+    "down": {
+      "vectors_int8_sha256": "8e280815d34562f15d9109f405d482147a356d49b2bdafbdd5fc5a6a7fa57e3e",
+      "vectors_float32_sha256": "6f01287f8a7367c9e377ddd5cbe3d91546a5c79c5739894aebe57e01787a499f",
+      "expected_float64_sha256": "43e3f488aef8ba1e4f29fc81e10e4334f8648eaea35bf4a9e2b3c2f245d0c22f"
+    }
+  },
+  "kgp_chr21": {
+    "samples": 6404,
+    "mutations": 1002752,
+    "nodes": 2002216,
+    "seed": 2024,
+    "grg_sha256": "eb2eb81cdbd93119f9543bc0ee14c0afec51be8273bcdc2a6546f43815c14797",
+    "allele_counts_int32_sha256": "89f9c471d27fc2dc2925e6a5b296ecca3e138520b2ade1834d1cc08a17980839",
+    "up": {
+      "vectors_int8_sha256": "9d459f75fc89679ce33457f71bd2bf55dccc4a0e6a82dccb4a84f5195e2e2758",
+      "vectors_float32_sha256": "8e52cb88d8e76a9dadfc7791be59c95c9163e663d1f9e2fe94029b1391dbbf0d",
+      "expected_float64_sha256": "cb286e2817732245ab677f7059ab7e49a529d8e4f708f4845559f9df56304855"
+    },
+    "down": {
+      "vectors_int8_sha256": "09e30d7bbee096074bd83080866d4dde83ee7604ee5ba488ba1052737fe6e16a",
+      "vectors_float32_sha256": "f76c89091fbc039b42273c6c9e7202361887aff04496b24cbee052bbae132f2a",
+      "expected_float64_sha256": "80d17a8b2ceb06ad6b11745cab75d69b557b7532230bd468a9ca71f08ecfc411"
+    }
+  }
+}

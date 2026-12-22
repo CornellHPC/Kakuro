@@ -1,0 +1,44 @@
+sq_up: 5 expected, 8 packs, driver ended=True
+  ok   b x1 n=2000 0025cc020b46e4d6
+  ok   b x2 n=2000 712e2001d35ed1ab
+  ok   b x0 n=2000 668946bab9868b28
+  ok   b x0.5 n=2000 7dbe0f34493fe2a5
+  ok   b x4 n=2000 9efe7da782568b1e
+RESULT sq_up: MATCH (0 missing, 0 extra)
+sq_down: 5 expected, 38 packs, driver ended=True
+  ok   b x1 n=4894 aeb0c310eede9473
+  ok   b x2 n=4894 4df4c976d89a404b
+  ok   b x0 n=4894 eb9a56484b4e6170
+  ok   b x0.5 n=4894 77447d787b8a7655
+  ok   b x4 n=4894 bb5ff1868ffcfbf3
+  EXTRA pack not expected: io.pack_x n=4894 102537d3102d755b at run_dld_test.py:189
+RESULT sq_down: DIFF (0 missing, 1 extra)
+gs_lap: 2 expected, 4 packs, driver ended=True
+  ok   b x1 n=900 5f76139e20d72f02
+  ok   b x2 n=900 72fd2f53f9031c41
+RESULT gs_lap: MATCH (0 missing, 0 extra)
+mir_h: 3 expected, 6 packs, driver ended=True
+  ok   b0 (tables' first x) n=40 70d71e08278ff3a4
+  ok   b x1 n=40 5517004117f3d948
+  ok   b x2 n=40 01fb66e1e9ca3e78
+RESULT mir_h: MATCH (0 missing, 0 extra)
+pca_h: 18 expected, 18 packs, driver ended=True
+  ok   #0 check V0 n=40 exp b402ac8129660413 got b402ac8129660413 at run_pca.py:269
+  ok   #1 check V1 n=40 exp 660a401e62ae1d43 got 660a401e62ae1d43 at run_pca.py:269
+  ok   #2 check x0 nf=0 n=40 exp f202ca4006727445 got f202ca4006727445 at run_pca.py:269
+  ok   #3 check x0 nf=2 n=40 exp 92008b48fa74b4d9 got 92008b48fa74b4d9 at run_pca.py:269
+  ok   #4 power run 0: 3 starts [0] n=40 exp 84be0f088626a598 got 84be0f088626a598 at run_pca.py:269
+  ok   #5 power run 0: 3 starts [1] n=40 exp d0e29f4deef5b152 got d0e29f4deef5b152 at run_pca.py:269
+  ok   #6 power run 0: 3 starts [2] n=40 exp d3f43bfb565d90f2 got d3f43bfb565d90f2 at run_pca.py:269
+  ok   #7 power run 1: 3 starts [0] n=40 exp cb30256c11231093 got cb30256c11231093 at run_pca.py:269
+  ok   #8 power run 1: 3 starts [1] n=40 exp 6de212dcaa60d7e1 got 6de212dcaa60d7e1 at run_pca.py:269
+  ok   #9 power run 1: 3 starts [2] n=40 exp 2de9e74ea9afffae got 2de9e74ea9afffae at run_pca.py:269
+  ok   #10 lanczos run 0 start n=40 exp 2f338db262f9d05e got 2f338db262f9d05e at run_pca.py:269
+  ok   #11 lanczos run 0 replay start n=40 exp 2bef84de222c17ab got 2bef84de222c17ab at run_pca.py:269
+  ok   #12 lanczos run 1 start n=40 exp 907574791de72467 got 907574791de72467 at run_pca.py:269
+  ok   #13 lanczos run 1 replay start n=40 exp 5e7e5d05dea9966c got 5e7e5d05dea9966c at run_pca.py:269
+  ok   #14 orth 2p:8 start (seed 77) n=40 exp 620510b7093d95cf got 620510b7093d95cf at run_pca.py:269
+  ok   #15 time-iters start n=40 exp afe3d5e0fcbcffb0 got afe3d5e0fcbcffb0 at run_pca.py:269
+  ok   #16 prof-steps op start n=40 exp 4e4e152bde96a474 got 4e4e152bde96a474 at run_pca.py:269
+  ok   #17 prof-steps pca:1 start n=40 exp 557d830fae8ba91b got 557d830fae8ba91b at run_pca.py:269
+RESULT pca_h: MATCH (0 of 18 positions differ, compared 18)

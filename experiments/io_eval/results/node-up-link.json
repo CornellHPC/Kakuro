@@ -1,0 +1,14 @@
+[
+  {
+    "chromosome": 21,
+    "source_log": "offq_dld_S755_c21_sq_bal_20261130_103808.log",
+    "source_commit": "043cfeb",
+    "result": "RESULT_SOLVE,solver=dld,S=755,K=2933975,channels=16,seq=nbr1,batch=1,barrier=0,solves=20,x_MB=1.601,y_MB=9.120,x_useful_MB=1.600,y_useful_MB=6.619,pack_ms=0.181,io_min_ms=1.429,io_median_ms=1.612,unpack_ms=0.449,unpack_dev_ms=0.168,complete_min_ms=2.141,complete_median_ms=2.322,complete_dev_min_ms=1.805,complete_dev_median_ms=1.977,tsc_ms=0.058,rep_tsc_min_ms=nan,rep_tsc_max_ms=nan,rep_cycles_min=-1,rep_cycles_max=-1,rep_cycles_median=-1,y16_exact=na,checked=PASS"
+  },
+  {
+    "chromosome": 1,
+    "source_log": "offq_dld_S755_c1_sq_bal_20261130_093556.log",
+    "source_commit": null,
+    "result": "RESULT_SOLVE,solver=dld,S=755,K=14362628,channels=16,seq=nbr1,batch=1,barrier=0,solves=12,x_MB=1.601,y_MB=38.762,x_useful_MB=1.600,y_useful_MB=36.833,pack_ms=0.196,io_min_ms=5.188,io_median_ms=5.446,unpack_ms=1.427,unpack_dev_ms=0.519,complete_min_ms=7.167,complete_median_ms=7.627,complete_dev_min_ms=6.120,complete_dev_median_ms=6.296,tsc_ms=0.155,rep_tsc_min_ms=nan,rep_tsc_max_ms=nan,rep_cycles_min=-1,rep_cycles_max=-1,rep_cycles_median=-1,y16_exact=na,checked=PASS"
+  }
+]

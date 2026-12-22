@@ -1,0 +1,78 @@
+{
+  "mikado": "9ac07e2e74d3b0c58905115abd5b346ff20110ce",
+  "grapp": "c49cc2e37c0561cbd336b248b4091bb96782f897",
+  "grgl": "2f5460435457233c8956ddce4c76e171d169f722",
+  "mac_sdk": "1.4",
+  "neocortex_sdk": "2.10.1",
+  "file_sha256": "e40010f055a32bd74fb547c9dc87788f4a10c6b69ef5a7c213cb2ffa97cb5b43",
+  "fixture": {
+    "individuals": 4,
+    "haplotypes": 8,
+    "variants": 4,
+    "fp32_products": 2,
+    "count": [
+      2.0,
+      2.0,
+      3.0,
+      3.0
+    ],
+    "phenotype_product": [
+      2.0,
+      2.0,
+      9.0,
+      7.0
+    ],
+    "dosage_squares": [
+      4.0,
+      2.0,
+      3.0,
+      5.0
+    ],
+    "beta": [
+      -1.0,
+      -3.0,
+      2.0,
+      -0.18181818181818182
+    ],
+    "p": [
+      0.4777670321329065,
+      0.09546596626670913,
+      0.4777670321329065,
+      0.9090909090909091
+    ],
+    "scipy_checked": true,
+    "grapp_checked": true
+  },
+  "full_product_inputs": [
+    {
+      "chromosome": 21,
+      "individuals": 200000,
+      "sha256": "59f4cce030c7bb123e1c63551ee7212f5387be9bce38323db0bd1349acc0c303",
+      "pairs_with_unequal_weights": [
+        171490,
+        0,
+        171401
+      ],
+      "nonzero_weights": [
+        342928,
+        0,
+        342991
+      ]
+    },
+    {
+      "chromosome": 1,
+      "individuals": 200000,
+      "sha256": "59f4cce030c7bb123e1c63551ee7212f5387be9bce38323db0bd1349acc0c303",
+      "pairs_with_unequal_weights": [
+        171490,
+        0,
+        171401
+      ],
+      "nonzero_weights": [
+        342928,
+        0,
+        342991
+      ]
+    }
+  ]
+}

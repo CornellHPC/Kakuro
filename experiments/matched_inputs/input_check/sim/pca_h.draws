@@ -1,0 +1,49 @@
+GEN	0	0	trsv_gen.py:79
+DRAW	0	integers	(39,)	int64	6287e17fe5efcb191aec8a2578e685d0a1040a0ab53bd1f02c7f49cc6c8fced7	trsv_gen.py:102
+DRAW	0	random	(1450,)	float64	43b18716e982acd8cb8e530e183c8b3ca01f0045cda075466ec6092f1455ef85	trsv_gen.py:133
+DRAW	0	random	(58000,)	float64	b6005ad323e79e549cffeff5036f34c43b166d9cfaf18b4db21b1909921c20f7	trsv_gen.py:137
+DRAW	0	random	(5741,)	float64	5710214ae206f0daf9a58a027d14c1c881a5ff7eeeec57fd01c7ed0d46a7f374	trsv_gen.py:150
+GEN	1	3	dld_matrix.py:203
+DRAW	1	random	(1491,)	float64	c441bb3205ad51e9a716239d0335c0acbf9d324447ba54886b617290e6885277	dld_matrix.py:204
+DRAW	1	integers	(1491,)	int64	a16b15ad3b46f40494a6a98db12bae23cb9e172f4f3efb089a38069a9ab28983	dld_matrix.py:204
+GEN	2	2024	run_pca.py:362
+DRAW	2	standard_normal	(40, 2)	float64	efdd338dbb44d1ffe23c3f436d83ea83aab3f7a2a17dca48577834b730536dee	run_pca.py:424
+PACK	io.pack_x	40	b402ac81296604139276fd7c7696cc4a81d96b8a451d4426545cf07224d3ff71	run_pca.py:269
+PACK	io.pack_x	40	660a401e62ae1d4326e41ca8f6adfee8a6f2bb11d9f1e9d37040b76692ee8cd6	run_pca.py:269
+DRAW	2	standard_normal	(40,)	float64	41e507f68d27368c7f37666cc59f067205c12d224dd9875465d10cbff39ff84b	run_pca.py:430
+PACK	io.pack_x	40	f202ca4006727445c8745cc94c9c0d910b0bd6f573a4c3b3de5b1830d55f82e0	run_pca.py:269
+DRAW	2	standard_normal	(40,)	float64	01655c42537eacb7349ea33b35333f66f4335d0ac03c2261db220763ad2fc260	run_pca.py:430
+PACK	io.pack_x	40	92008b48fa74b4d905baa9ec888836135dcc1531fb49f808c31e61f740a01d39	run_pca.py:269
+DRAW	2	standard_normal	(40,)	float64	55229319e6006a5ab7ce2d40d0483143a5bf4ba4ff1772a73a82f0c57c3875b0	run_pca.py:578
+PACK	io.pack_x	40	84be0f088626a5987af7d9397d109f47612582c7d2811c73e286e2c1968f33bd	run_pca.py:269
+DRAW	2	standard_normal	(40,)	float64	96f1687572546688eea8914fc462eccd14e109f174213221ddcf14dabb890dcf	run_pca.py:578
+PACK	io.pack_x	40	d0e29f4deef5b152664f9523f220d5ac96a9a2b8bf36cf5245e1a6d7d7b61bb9	run_pca.py:269
+DRAW	2	standard_normal	(40,)	float64	061b3efcf3361aa41599f65f489f9a41e059c16ceaab915c8a1801e28a8e7808	run_pca.py:578
+PACK	io.pack_x	40	d3f43bfb565d90f25dd2993306e4e8e3c059ad37757b9782cd6897f3cba59926	run_pca.py:269
+DRAW	2	standard_normal	(40,)	float64	2c4a5e48c7c69ffed826148d8357261c7e58eddb4a0bafcafa14057454922ad0	run_pca.py:578
+PACK	io.pack_x	40	cb30256c112310930790f82c8460b3737d1f922b211f06dc73381068d61b048a	run_pca.py:269
+DRAW	2	standard_normal	(40,)	float64	f1b4d81e02966da8cefa85c7e5ea3eeb015ccc494f69812a72a09b1529bb8e7c	run_pca.py:578
+PACK	io.pack_x	40	6de212dcaa60d7e1f273aa999364307088aa73335277196f343f392a02370387	run_pca.py:269
+DRAW	2	standard_normal	(40,)	float64	d8c38fcf227f21e5821773363100987a018f1752fc930a7d0226c3581790a412	run_pca.py:578
+PACK	io.pack_x	40	2de9e74ea9afffaef24f8b07f78467799116cfaea713377bb7519ff33927e977	run_pca.py:269
+GEN	3	0	dld_io.py:125
+DRAW	3	random	(320,)	float32	091c9a3de4f4851a563fc487b92ce01ac5973fa2ac03390b2e9a565bcb89d2ae	dld_io.py:127
+DRAW	3	integers	(320,)	int64	228ab5d63ccc8cec3db92ee6954c318f4add24eaea20272576db9e9b8ec7fb2c	dld_io.py:128
+DRAW	2	standard_normal	(40,)	float64	ed93704fb7521d9bb53e4b302af4a0c6779e8341601a7a1279f0af7df96deb6a	run_pca.py:671
+PACK	io.pack_x	40	2f338db262f9d05e6e72688aa72e7d13a18295e3d60967bcfc8ec3ce4fc1e728	run_pca.py:269
+DRAW	2	standard_normal	(40,)	float64	e423c5eb1b2f6315b4f5b3be656b3385412249dd0f7e82fea4d87e33a126f71a	run_pca.py:804
+PACK	io.pack_x	40	2bef84de222c17abee69f20369bfb72dbb1cc8df441d2d521b630503cb66cd22	run_pca.py:269
+DRAW	2	standard_normal	(40,)	float64	1896ea56b97df8e6bd087b15b8b55abf6e5f0f0287ef1f8a561206b524d0b1d5	run_pca.py:671
+PACK	io.pack_x	40	907574791de724671053006a56a53a08a25c2d53f84e474f64312b2efbb1b90b	run_pca.py:269
+DRAW	2	standard_normal	(40,)	float64	e398f8e26ef65bf34362c32828ffe0b8fb7faf255b505f701599d6121d7e8c2f	run_pca.py:804
+PACK	io.pack_x	40	5e7e5d05dea9966c720e9e01f2a6bf9de948e53b37fa1783d0e913eea9ebe14e	run_pca.py:269
+GEN	4	77	run_pca.py:937
+DRAW	4	standard_normal	(40,)	float64	a03a81f68e069f4583feed27212b9963efe210022151a2e59d76e6e90e336407	run_pca.py:937
+PACK	io.pack_x	40	620510b7093d95cf9ff1db5c3fef144ab44aedae6ed852b88c1c1f332d2db374	run_pca.py:269
+DRAW	2	standard_normal	(40,)	float64	71fcf72ad98d6f64f6b3ba84cb44316a56ba7462ce5c127c106064040b3f5840	run_pca.py:1024
+PACK	io.pack_x	40	afe3d5e0fcbcffb0fb525eec6cde77c5df2010a80e5a64a3a626265382d83ac1	run_pca.py:269
+DRAW	2	standard_normal	(40,)	float64	d49fd4e43f25378b7a02b9c5839a18242ce4d4cf3fc980358ae677251616cb6a	run_pca.py:1054
+PACK	io.pack_x	40	4e4e152bde96a474378d72248daeb606410a3d8ac284830df8096c93962e0278	run_pca.py:269
+DRAW	2	standard_normal	(40,)	float64	edff4060d808c8d06e3b5d646e306722f78dae3058a813792bb09b3d42995e6e	run_pca.py:1054
+PACK	io.pack_x	40	557d830fae8ba91bc17f7c829a548db951da76ccf3b6f6dd768576202ff9120f	run_pca.py:269
+END

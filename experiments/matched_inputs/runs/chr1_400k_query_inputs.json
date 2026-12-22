@@ -1,0 +1,91 @@
+{
+ "graph": "chr1_400k",
+ "grg": "chr1.merged.igd.final.grg",
+ "grg_bytes": 1539379644,
+ "grg_sha256": "c585793baf6d31c5683f62c88d04be20ac4233afa6afe07ae01d3236e0c1a5e3",
+ "samples": 400000,
+ "mutations": 17083232,
+ "nodes": 32951213,
+ "vectors_per_direction": 3,
+ "seed": 2024,
+ "order": "sample id 0..N-1 and mutation id 0..M-1 of the GRG (pygrgl)",
+ "up": {
+  "generator": "numpy.random.default_rng(2024).integers(-1, 2, size=(3, N), dtype=numpy.int8)",
+  "vectors_int8_sha256": "714613f0d56d55b7fb9b7cfb874c86d8467556940d3038392a84c1037739eb75",
+  "vectors_float32_sha256": "5a511859d5fc7b57235d24331efcce6111a0e15f886670cbb7e3bdf53cbc4522",
+  "expected_float64_sha256": "9900c7b59ec8c9644d1dcc2c102cadcb28520bec3d7f19319328484bdd113cc3",
+  "expected_max_abs": 1306.0,
+  "nonzero_inputs": [
+   266954,
+   266746,
+   266930
+  ]
+ },
+ "down": {
+  "generator": "numpy.random.default_rng(2024).integers(-1, 2, size=(3, M), dtype=numpy.int8)",
+  "vectors_int8_sha256": "c7f0b0c75aaa8d0d5753dc791499ad68bbaea61b5f27daf8c4a0bbc284e6e33c",
+  "vectors_float32_sha256": "015b84fe34dd86fd7002931dce431d07d6ce59d3a2acc87dcfd1f59c8b0f4ab5",
+  "expected_float64_sha256": "97ee682e3b2b61a6c0d3c6f931cff33942af222f0595ebba23333773cf740617",
+  "expected_max_abs": 1521.0,
+  "nonzero_inputs": [
+   11389763,
+   11392803,
+   11389363
+  ]
+ },
+ "allele_counts_int32_sha256": "a8cd40ec651ee8b7899f0380f5728205abc4f138f8c7269b1b939273e83ddb46",
+ "reference": "pygrgl.matmul, float64",
+ "checks": "integer valued, |.| < 2^24, adjoint identity exact",
+ "files": {
+  "chr1_400k_up_vectors.npy": {
+   "shape": [
+    3,
+    400000
+   ],
+   "dtype": "int8",
+   "bytes": 1200128,
+   "file_sha256": "55f557e52030fb5c41326a9478e2655d454bd387905d27ca97b346e543f3fac4"
+  },
+  "chr1_400k_up_expected.npy": {
+   "shape": [
+    3,
+    17083232
+   ],
+   "dtype": "float64",
+   "bytes": 409997696,
+   "file_sha256": "b0aa895b64379ecea901877d63c9f6879bcb9870a5ab9fd55937bcc26ca0752d"
+  },
+  "chr1_400k_down_vectors.npy": {
+   "shape": [
+    3,
+    17083232
+   ],
+   "dtype": "int8",
+   "bytes": 51249824,
+   "file_sha256": "2398c2cc2de80887becf8b5fea1acf0e34e65350de08256faa56d1f46dfbfe05"
+  },
+  "chr1_400k_down_expected.npy": {
+   "shape": [
+    3,
+    400000
+   ],
+   "dtype": "float64",
+   "bytes": 9600128,
+   "file_sha256": "955d03b08c9a882a5ee27cdcc8fd492422f05e9b521653ce5c96cb6a5993ac7f"
+  },
+  "chr1_400k_up_ones.npy": {
+   "shape": [
+    17083232
+   ],
+   "dtype": "int32",
+   "bytes": 68333056,
+   "file_sha256": "b9021c29fb788a7bd10acee1cbdec5a79e96014d5dff4224bca800facbdc8641"
+  }
+ },
+ "software": {
+  "numpy": "2.0.0",
+  "pygrgl": "2.12",
+  "python": "3.12.4"
+ },
+ "written": "2026-12-15T02:10:57Z"
+}

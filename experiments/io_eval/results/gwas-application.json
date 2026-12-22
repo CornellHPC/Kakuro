@@ -1,0 +1,251 @@
+{
+  "source_revision": {
+    "grapp": "c49cc2e37c0561cbd336b248b4091bb96782f897",
+    "pygrgl": "2f5460435457233c8956ddce4c76e171d169f722"
+  },
+  "platform": "Neocortex usernode, one CPU thread, same inputs across separate processes",
+  "input": {
+    "individuals": 200000,
+    "haplotypes": 400000,
+    "variants": 17083232,
+    "nodes": 32951213,
+    "edges": 309717578,
+    "missing": false,
+    "coals": true,
+    "seed": 0,
+    "control_sha256": "5de34eb7bc93955065a2f9973d53f1b11c16c323052371f22a69339b9827ec1d",
+    "phenotype_sha256": "c0dc1c07518ee37a352419f5ff828a76033f6d5c02ddf2e065b70f3de1c42629",
+    "max_phenotype_rounding": 2.3298786899772495e-07,
+    "counts_sha256": "a8cd40ec651ee8b7899f0380f5728205abc4f138f8c7269b1b939273e83ddb46",
+    "squares_sha256": "207607de93004e09efb7542b23b95940c0172fe1e50c4a75731cbac27871ec15",
+    "cross_sha256": "6636eb5825659703258cb82a3d3d36ba5a7242db02a1cddd4f29fa192d254723",
+    "variants_with_homozygotes": 2118858,
+    "identity_s": 4.510939487023279,
+    "reference_products_s": 9.866462426027283
+  },
+  "cpu": [
+    {
+      "trial": 1,
+      "variants": 17083232,
+      "individuals": 200000,
+      "max_abs": {
+        "COUNT": 0.0,
+        "BETA": 2.627342787775433e-13,
+        "B0": 5.254130464038553e-13,
+        "SE": 8.327505351957143e-13,
+        "R2": 9.992007221626409e-16,
+        "T": 1.0598188993071744e-12,
+        "P": 4.601874437071274e-13
+      },
+      "undefined_effects": 119,
+      "graph_and_phenotype_load_s": 2.036275774007663,
+      "regression_s": 17.796763664809987,
+      "load_to_statistics_s": 19.83303943881765,
+      "check_s": 6.362379339989275
+    },
+    {
+      "trial": 2,
+      "variants": 17083232,
+      "individuals": 200000,
+      "max_abs": {
+        "COUNT": 0.0,
+        "BETA": 2.627342787775433e-13,
+        "B0": 5.254130464038553e-13,
+        "SE": 8.327505351957143e-13,
+        "R2": 9.992007221626409e-16,
+        "T": 1.0598188993071744e-12,
+        "P": 4.601874437071274e-13
+      },
+      "undefined_effects": 119,
+      "graph_and_phenotype_load_s": 2.2603047429583967,
+      "regression_s": 20.3439121900592,
+      "load_to_statistics_s": 22.604216933017597,
+      "check_s": 5.146574510959908
+    },
+    {
+      "trial": 3,
+      "variants": 17083232,
+      "individuals": 200000,
+      "max_abs": {
+        "COUNT": 0.0,
+        "BETA": 2.627342787775433e-13,
+        "B0": 5.254130464038553e-13,
+        "SE": 8.327505351957143e-13,
+        "R2": 9.992007221626409e-16,
+        "T": 1.0598188993071744e-12,
+        "P": 4.601874437071274e-13
+      },
+      "undefined_effects": 119,
+      "graph_and_phenotype_load_s": 2.4247971719596535,
+      "regression_s": 20.254902045009658,
+      "load_to_statistics_s": 22.67969921696931,
+      "check_s": 5.420804156921804
+    }
+  ],
+  "small_fabric": [
+    {
+      "platform": "Mac SDK 1.4",
+      "upstream_max_abs": {
+        "COUNT": 0.0,
+        "BETA": 0.0,
+        "B0": 0.0,
+        "SE": 0.0,
+        "R2": 0.0,
+        "T": 0.0,
+        "P": 1.1102230246251565e-16
+      },
+      "variants": 4,
+      "columns": [
+        "COUNT",
+        "BETA",
+        "B0",
+        "SE",
+        "R2",
+        "T",
+        "P"
+      ],
+      "max_abs_p_error": 0.0,
+      "max_cross_error_per_allele": 0.0,
+      "simulator": true,
+      "prepare_query_s": 0.038844737006002106,
+      "launcher_to_products_s": 5.135680224993848,
+      "caller_fit_s": 0.03394090999790933,
+      "request_to_statistics_s": 5.20846587199776,
+      "verify_s": 0.16378188200178556,
+      "write_s": 0.0027891450008610263
+    },
+    {
+      "platform": "Neocortex SDK 2.10.1",
+      "upstream_max_abs": {
+        "COUNT": 0.0,
+        "BETA": 0.0,
+        "B0": 0.0,
+        "SE": 0.0,
+        "R2": 0.0,
+        "T": 0.0,
+        "P": 1.1102230246251565e-16
+      },
+      "variants": 4,
+      "columns": [
+        "COUNT",
+        "BETA",
+        "B0",
+        "SE",
+        "R2",
+        "T",
+        "P"
+      ],
+      "max_abs_p_error": 0.0,
+      "max_cross_error_per_allele": 0.0,
+      "simulator": true,
+      "prepare_query_s": 0.00898462813347578,
+      "launcher_to_products_s": 5.2876532699447125,
+      "caller_fit_s": 0.09860811801627278,
+      "request_to_statistics_s": 5.395246016094461,
+      "verify_s": 0.1846974289510399,
+      "write_s": 0.0177554648835212
+    }
+  ],
+  "reused_counts_fixture": [
+    {
+      "platform": "Mac SDK 1.4",
+      "variants": 4,
+      "columns": [
+        "COUNT",
+        "BETA",
+        "B0",
+        "SE",
+        "R2",
+        "T",
+        "P"
+      ],
+      "validation": "full",
+      "max_abs_p_error": 0.0,
+      "max_cross_error_per_allele": 0.0,
+      "simulator": true,
+      "reuse_counts": false,
+      "product_bytes": 32,
+      "prepare_query_s": 0.019990110988146625,
+      "launcher_to_products_s": 4.131510791004985,
+      "caller_fit_s": 0.01011891099915374,
+      "request_to_statistics_s": 4.161619812992285,
+      "verify_s": 0.08772008700179867,
+      "write_s": 0.002926772998762317
+    },
+    {
+      "platform": "Mac SDK 1.4",
+      "variants": 4,
+      "columns": [
+        "COUNT",
+        "BETA",
+        "B0",
+        "SE",
+        "R2",
+        "T",
+        "P"
+      ],
+      "validation": "full",
+      "max_abs_p_error": 0.0,
+      "max_cross_error_per_allele": 0.0,
+      "simulator": true,
+      "reuse_counts": true,
+      "product_bytes": 16,
+      "prepare_query_s": 0.026118075009435415,
+      "launcher_to_products_s": 3.577657421003096,
+      "caller_fit_s": 0.013457185996230692,
+      "request_to_statistics_s": 3.617232682008762,
+      "verify_s": 0.08962335099931806,
+      "write_s": 0.003004105994477868
+    },
+    {
+      "platform": "Neocortex SDK 2.10.1",
+      "variants": 4,
+      "columns": [
+        "COUNT",
+        "BETA",
+        "B0",
+        "SE",
+        "R2",
+        "T",
+        "P"
+      ],
+      "validation": "full",
+      "max_abs_p_error": 0.0,
+      "max_cross_error_per_allele": 0.0,
+      "simulator": true,
+      "reuse_counts": false,
+      "product_bytes": 32,
+      "prepare_query_s": 0.009834723081439734,
+      "launcher_to_products_s": 3.011813734890893,
+      "caller_fit_s": 0.005740900989621878,
+      "request_to_statistics_s": 3.0273893589619547,
+      "verify_s": 0.07233011000789702,
+      "write_s": 0.008265024982392788
+    },
+    {
+      "platform": "Neocortex SDK 2.10.1",
+      "variants": 4,
+      "columns": [
+        "COUNT",
+        "BETA",
+        "B0",
+        "SE",
+        "R2",
+        "T",
+        "P"
+      ],
+      "validation": "full",
+      "max_abs_p_error": 0.0,
+      "max_cross_error_per_allele": 0.0,
+      "simulator": true,
+      "reuse_counts": true,
+      "product_bytes": 16,
+      "prepare_query_s": 0.009114668937399983,
+      "launcher_to_products_s": 3.3903566990047693,
+      "caller_fit_s": 0.007602920988574624,
+      "request_to_statistics_s": 3.407074288930744,
+      "verify_s": 0.07611717097461224,
+      "write_s": 0.0077818320132792
+    }
+  ]
+}

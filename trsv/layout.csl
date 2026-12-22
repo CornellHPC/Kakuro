@@ -1,0 +1,141 @@
+// layout.csl — 2D-cyclic block triangular solve  y = (I - A)^{-1} x
+// on an S x S PE grid (WSE-3).
+//
+// node i -> PE row  py = i mod S     (its partial sums are reduced along row py)
+// node j -> PE col  px = j mod S     (its finalized value is broadcast down col px)
+// A[i,j] lives on PE(px = j mod S, py = i mod S).
+//
+// Per level m (chunked): every PE row reduces its level-m partials along the
+// row to the diagonal PE(p,p) with an fadds chain (west half eastbound, east
+// half westbound); the diagonal multicasts the finalized chunk down its
+// column through the routers; every PE scatter-adds the received values into
+// the accumulators of all higher levels (right-looking update).
+//
+// Colors (identical on every PE; see pe_program.csl for the fixed queue binding):
+//          E0/E1 eastbound chain (parity alternated by px, used where px < py)
+//          W0/W1 westbound chain (parity alternated by px, used where px > py)
+//          BC    column broadcast (root rx RAMP -> tx N/S; others pass-through + RAMP)
+// Routes are per-PE configuration below; the PE *code* is the same everywhere
+// (roles — root / east side / west side, has upstream neighbour — are decided
+// at runtime from the PE coordinates), so cslc compiles one program per
+// memcpy column instead of ~3 S role x parity variants. Memcpy reserves colors
+// 21-23, input queues 0,1 and output queue 0.
+
+param S: i16;
+param CHUNK: u16;
+param R: u16;
+param NLEVELS: u16;
+param MAX_NNZ: u16;
+param MAX_SLOTS: u16;
+param MAX_CH: u16;
+param MAX_XY: u16;
+param MAX_TS_LEVELS: u16;
+
+const E0: color = @get_color(0);
+const E1: color = @get_color(1);
+const W0: color = @get_color(2);
+const W1: color = @get_color(3);
+const BC: color = @get_color(4);
+
+const memcpy = @import_module("<memcpy/get_params>", .{
+  .width  = S,
+  .height = S,
+});
+
+layout {
+  @set_rectangle(S, S);
+
+  for (@range(i16, S)) |px| {
+    for (@range(i16, S)) |py| {
+      const is_root: bool = (px == py);
+      const east_side: bool = (px < py);          // sends EAST toward the root
+      const west_side: bool = (px > py);          // sends WEST toward the root
+
+      @set_tile_code(px, py, "pe_program.csl", .{
+        .memcpy_params  = memcpy.get_params(px),
+        .S              = S,
+        .CHUNK          = CHUNK,
+        .R              = R,
+        .NLEVELS        = NLEVELS,
+        .MAX_NNZ        = MAX_NNZ,
+        .MAX_SLOTS      = MAX_SLOTS,
+        .MAX_CH         = MAX_CH,
+        .MAX_XY         = MAX_XY,
+        .MAX_TS_LEVELS  = MAX_TS_LEVELS,
+      });
+
+      // ---- row reduction chains (E-W links) ----
+      // A PE sends on the color of its own parity and receives its upstream
+      // neighbour's parity: eastbound px-1 sent on E[(px-1)%2] == E[(px+1)%2],
+      // westbound px+1 sent on W[(px+1)%2].
+      if (east_side) {
+        const tx_c: color = if (px % 2 == 0) E0 else E1;
+        @set_color_config(px, py, tx_c, .{ .routes = .{ .rx = .{RAMP}, .tx = .{EAST} } });
+        if (px > 0) {
+          const rx_c: color = if (px % 2 == 0) E1 else E0;
+          @set_color_config(px, py, rx_c, .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+        }
+      } else if (west_side) {
+        const tx_c: color = if (px % 2 == 0) W0 else W1;
+        @set_color_config(px, py, tx_c, .{ .routes = .{ .rx = .{RAMP}, .tx = .{WEST} } });
+        if (px < S - 1) {
+          const rx_c: color = if (px % 2 == 0) W1 else W0;
+          @set_color_config(px, py, rx_c, .{ .routes = .{ .rx = .{EAST}, .tx = .{RAMP} } });
+        }
+      } else {
+        // root: west half arrives from px-1 on E[(py+1)%2], east half from px+1 on W[(py+1)%2]
+        if (py > 0) {
+          const rx_c: color = if (py % 2 == 0) E1 else E0;
+          @set_color_config(px, py, rx_c, .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+        }
+        if (py < S - 1) {
+          const rx2_c: color = if (py % 2 == 0) W1 else W0;
+          @set_color_config(px, py, rx2_c, .{ .routes = .{ .rx = .{EAST}, .tx = .{RAMP} } });
+        }
+      }
+
+      // ---- column broadcast (N-S links), root = PE(px, px) ----
+      if (S > 1) {
+        if (is_root) {
+          if (py == 0) {
+            @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{RAMP}, .tx = .{SOUTH} } });
+          } else if (py == S - 1) {
+            @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{RAMP}, .tx = .{NORTH} } });
+          } else {
+            @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{RAMP}, .tx = .{NORTH, SOUTH} } });
+          }
+        } else if (py < px) {
+          // root is below me: wavelets arrive from the SOUTH, continue NORTH
+          if (py == 0) {
+            @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{SOUTH}, .tx = .{RAMP} } });
+          } else {
+            @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{SOUTH}, .tx = .{RAMP, NORTH} } });
+          }
+        } else {
+          // root is above me: wavelets arrive from the NORTH, continue SOUTH
+          if (py == S - 1) {
+            @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{NORTH}, .tx = .{RAMP} } });
+          } else {
+            @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{NORTH}, .tx = .{RAMP, SOUTH} } });
+          }
+        }
+      }
+    }
+  }
+
+  // host-written tables
+  @export_name("nz_slot",  [*]i32, true);
+  @export_name("nz_pos",   [*]i32, true);
+  @export_name("nz_seg",   [*]i32, true);
+  @export_name("red_pos",  [*]i32, true);
+  @export_name("red_seg",  [*]i32, true);
+  @export_name("len_row",  [*]i32, true);
+  @export_name("len_col",  [*]i32, true);
+  @export_name("q_row",    [*]i32, true);
+  @export_name("q_col",    [*]i32, true);
+  @export_name("x_local",  [*]f32, true);
+  // device-written outputs
+  @export_name("y_local",  [*]f32, true);
+  @export_name("time_buf", [*]u32, true);
+  @export_name("trsv_solve", fn()void);
+}

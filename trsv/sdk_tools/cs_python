@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# cs_python — run the SDK container's python (Perlmutter, podman-hpc).
+# Mounts the repo root (or $CS_MOUNT) and $TMPDIR; runs in $PWD, which must be inside it.
+# Once per terminal first:  podman-hpc load -i $CS_IMAGE_TAR   (see env.sh)
+IMAGE="${CS_IMAGE:-sha256:7e2e262d51698bd0601bf23943e58a3352dbc38165bb3d5c24b57ccf930c75ea}"
+command -v podman-hpc >/dev/null || { echo "ERROR: podman-hpc not in PATH" >&2; exit 1; }
+HERE=$(realpath "$(pwd)")
+# Mount the whole repo (kernels compile ../cerebras, benches read ../ modules and
+# repo-root matrices); CS_MOUNT overrides, e.g. a scratch dir holding big inputs.
+ROOT=$(realpath "${CS_MOUNT:-$(git -C "$HERE" rev-parse --show-toplevel 2>/dev/null || echo "$HERE")}")
+TTY=-i; [[ -t 0 && -t 1 ]] && TTY=-it           # no -t when piped (tee / logs)
+exec podman-hpc run --rm $TTY -v "${ROOT}:${ROOT}" -v "${TMPDIR:-/tmp}:/tmp" -w "${HERE}" \
+  -e SIMFABRIC_DEBUG="${SIMFABRIC_DEBUG}" -e CSL_SUPPRESS_SIMFAB_TRACE="${CSL_SUPPRESS_SIMFAB_TRACE:-1}" \
+  --entrypoint python "${IMAGE}" "$@"

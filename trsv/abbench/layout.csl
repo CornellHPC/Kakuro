@@ -1,0 +1,40 @@
+// layout.csl — Experiment 2b: memcpy cost of moving A (the per-PE solve tables)
+// and b (x_local) onto the chip, and y back, with the exact sizes the solve
+// kernel uses, on a kernel that does nothing else. Same symbols as
+// trsv/pe_program.csl so the host code is identical; compile once per
+// --channels value.
+param S: i16;
+param NLEVELS: u16;
+param MAX_NNZ: u16;
+param MAX_SLOTS: u16;
+param MAX_CH: u16;
+param MAX_XY: u16;
+
+const memcpy = @import_module("<memcpy/get_params>", .{ .width = S, .height = S });
+
+layout {
+  @set_rectangle(S, S);
+  for (@range(i16, S)) |px| {
+    for (@range(i16, S)) |py| {
+      @set_tile_code(px, py, "pe_program.csl", .{
+        .memcpy_params = memcpy.get_params(px),
+        .NLEVELS = NLEVELS, .MAX_NNZ = MAX_NNZ, .MAX_SLOTS = MAX_SLOTS,
+        .MAX_CH = MAX_CH, .MAX_XY = MAX_XY,
+      });
+    }
+  }
+  @export_name("nz_slot",  [*]i32, true);
+  @export_name("nz_pos",   [*]i32, true);
+  @export_name("nz_seg",   [*]i32, true);
+  @export_name("red_pos",  [*]i32, true);
+  @export_name("red_seg",  [*]i32, true);
+  @export_name("len_row",  [*]i32, true);
+  @export_name("len_col",  [*]i32, true);
+  @export_name("q_row",    [*]i32, true);
+  @export_name("q_col",    [*]i32, true);
+  @export_name("x_local",  [*]f32, true);
+  @export_name("y_local",  [*]f32, true);
+  @export_name("chk",      [*]f32, true);
+  @export_name("touch",    fn()void);
+  @export_name("checksum", fn()void);
+}

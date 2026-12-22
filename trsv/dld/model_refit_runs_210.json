@@ -1,0 +1,406 @@
+{
+ "note": "SDK 2.10 (appliance cbcore 2.10.0) square host-launched CS-3 runs, 2026-11-26/27; hw = last PASS RESULT cycles_max of the log",
+ "matrices": {
+  "chr21_red8": [
+   "$DATA/chr21_red8_A.npz",
+   "$DATA/chr21_red8_cutoffs.npy"
+  ],
+  "chr1_red32": [
+   "$DATA/chr1_red32_A.npz",
+   "$DATA/chr1_red32_cutoffs.npy"
+  ],
+  "chr1_red32_c11": [
+   "$DATA/chr1_red32_c11_A.npz",
+   "$DATA/chr1_red32_c11_cutoffs.npy"
+  ],
+  "chr1_red64": [
+   "$DATA/chr1_red64_A.npz",
+   "$DATA/chr1_red64_cutoffs.npy"
+  ],
+  "chr1_red64_c10": [
+   "$DATA/chr1_red64_c10_A.npz",
+   "$DATA/chr1_red64_c10_cutoffs.npy"
+  ],
+  "chr2_red8": [
+   "$DATA/chr2_red8_A.npz",
+   "$DATA/chr2_red8_cutoffs.npy"
+  ],
+  "chr10_red128_c9": [
+   "$DATA/chr10_red128_c9_A.npz",
+   "$DATA/chr10_red128_c9_cutoffs.npy"
+  ],
+  "chr11_red64_c11": [
+   "$DATA/chr11_red64_c11_A.npz",
+   "$DATA/chr11_red64_c11_cutoffs.npy"
+  ],
+  "chr11_red128_c9": [
+   "$DATA/chr11_red128_c9_A.npz",
+   "$DATA/chr11_red128_c9_cutoffs.npy"
+  ],
+  "chr1_red128_c10": [
+   "$DATA/chr1_red128_c10_A.npz",
+   "$DATA/chr1_red128_c10_cutoffs.npy"
+  ],
+  "chr21_red64_c9": [
+   "$DATA/chr21_red64_c9_A.npz",
+   "$DATA/chr21_red64_c9_cutoffs.npy"
+  ],
+  "chr21_red128_c8": [
+   "$DATA/chr21_red128_c8_A.npz",
+   "$DATA/chr21_red128_c8_cutoffs.npy"
+  ],
+  "chr2_red128_c9": [
+   "$DATA/chr2_red128_c9_A.npz",
+   "$DATA/chr2_red128_c9_cutoffs.npy"
+  ],
+  "chr3_red128_c9": [
+   "$DATA/chr3_red128_c9_A.npz",
+   "$DATA/chr3_red128_c9_cutoffs.npy"
+  ],
+  "chr4_red128_c9": [
+   "$DATA/chr4_red128_c9_A.npz",
+   "$DATA/chr4_red128_c9_cutoffs.npy"
+  ],
+  "chr5_red128_c9": [
+   "$DATA/chr5_red128_c9_A.npz",
+   "$DATA/chr5_red128_c9_cutoffs.npy"
+  ],
+  "chr6_red128": [
+   "$DATA/chr6_red128_A.npz",
+   "$DATA/chr6_red128_cutoffs.npy"
+  ],
+  "chr7_red64_c10": [
+   "$DATA/chr7_red64_c10_A.npz",
+   "$DATA/chr7_red64_c10_cutoffs.npy"
+  ],
+  "chr8_red64_c10": [
+   "$DATA/chr8_red64_c10_A.npz",
+   "$DATA/chr8_red64_c10_cutoffs.npy"
+  ],
+  "chr9_red128_c9": [
+   "$DATA/chr9_red128_c9_A.npz",
+   "$DATA/chr9_red128_c9_cutoffs.npy"
+  ]
+ },
+ "runs": [
+  {
+   "name": "chr21 f8 place, rp16",
+   "matrix": "chr21_red8",
+   "S": 755,
+   "spec": "file:$WORK/superpe_hw/sched_new/place_chr21red8f.npz",
+   "chunk": 1024,
+   "hw": 61571,
+   "set": "fit",
+   "log": "$LOGS/offq_dld_S755_chr21_rp16_20261126_062531.log",
+   "src": "lf_app4"
+  },
+  {
+   "name": "chr21 f8 place",
+   "matrix": "chr21_red8",
+   "S": 755,
+   "spec": "file:$WORK/superpe_hw/sched_new/place_chr21red8f.npz",
+   "chunk": 1024,
+   "hw": 61497,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr21_ctl_20261126_064923.log",
+   "src": "lf_app4"
+  },
+  {
+   "name": "chr1 f32 place (record)",
+   "matrix": "chr1_red32",
+   "S": 755,
+   "spec": "file:$WORK/superpe_hw/sched_new/place_chr1red32f.npz",
+   "chunk": 1024,
+   "hw": 160994,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr1r32_rp16_20261126_120328.log",
+   "src": "lf_app4"
+  },
+  {
+   "name": "chr1 f32 place (autofill)",
+   "matrix": "chr1_red32",
+   "S": 755,
+   "spec": "file:$WORK/superpe_hw/sched_new/mem/auto_chr1r32/autofill_F32.npz",
+   "chunk": 1024,
+   "hw": 157852,
+   "set": "fit",
+   "log": "$LOGS/offq_dld_S755_chr1r32auto_rp16_20261126_090925.log",
+   "src": "lf_app4"
+  },
+  {
+   "name": "chr1 f32 c11 (autofill)",
+   "matrix": "chr1_red32_c11",
+   "S": 755,
+   "spec": "file:$WORK/superpe_hw/sched_new/mem/auto_chr1r32/autofill_F32_c11.npz",
+   "chunk": 1024,
+   "hw": 150793,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr1r32c11_rp16_20261126_071521.log",
+   "src": "lf_app4"
+  },
+  {
+   "name": "chr1 f32 WINDOW 4",
+   "matrix": "chr1_red32",
+   "S": 755,
+   "spec": "file:$WORK/superpe_hw/sched_new/mem/chr1_f32_w4/place_l4.npz",
+   "chunk": 1024,
+   "hw": 148511,
+   "set": "fit",
+   "log": "$LOGS/offq_dld_S755_chr1r32w4_rp16_20261126_204723.log",
+   "src": "lf_app4"
+  },
+  {
+   "name": "chr1 f32 c11 WINDOW 4",
+   "matrix": "chr1_red32_c11",
+   "S": 755,
+   "spec": "file:$WORK/superpe_hw/sched_new/mem/chr1_f32c11_w4/place_l4.npz",
+   "chunk": 1024,
+   "hw": 142187,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr1r32c11w4_rp16_20261126_211344.log",
+   "src": "lf_app4"
+  },
+  {
+   "name": "chr21 f8 place CHUNK 512",
+   "matrix": "chr21_red8",
+   "S": 755,
+   "spec": "file:$WORK/superpe_hw/sched_new/place_chr21red8f.npz",
+   "chunk": 512,
+   "hw": 61243,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr21_c512_rp16_20261126_205526.log",
+   "src": "lf_app4"
+  },
+  {
+   "name": "chr21 f8 place CHUNK 256",
+   "matrix": "chr21_red8",
+   "S": 755,
+   "spec": "file:$WORK/superpe_hw/sched_new/place_chr21red8f.npz",
+   "chunk": 256,
+   "hw": 66135,
+   "set": "fit",
+   "log": "$LOGS/offq_dld_S755_chr21_c256_rp16_20261126_212137.log",
+   "src": "lf_app4"
+  },
+  {
+   "name": "chr1 f64 WINDOW 4",
+   "matrix": "chr1_red64",
+   "S": 755,
+   "spec": "file:$WORK/superpe_hw/sched_new/mem/chr1_f64/place_l4.npz",
+   "chunk": 1024,
+   "hw": 135747,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr1r64w4_rp16_20261126_210945.log",
+   "src": "lf_app4"
+  },
+  {
+   "name": "chr1 f64 window 2",
+   "matrix": "chr1_red64",
+   "S": 755,
+   "spec": "file:$WORK/superpe_hw/sched_new/mem/chr1_f64/place_l2.npz",
+   "chunk": 1024,
+   "hw": 146193,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr1r64w2_rp16_20261126_212336.log",
+   "src": "lf_app4"
+  },
+  {
+   "name": "chr1 f64 c10 WINDOW 4",
+   "matrix": "chr1_red64_c10",
+   "S": 755,
+   "spec": "file:$WORK/superpe_hw/sched_new/mem/place_chr1r64_auto.npz",
+   "chunk": 1024,
+   "hw": 130682,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr1r64c10w4_rp16_20261126_212932.log",
+   "src": "lf_app4"
+  },
+  {
+   "name": "chr1 f32 WINDOW 4 CHUNK 512",
+   "matrix": "chr1_red32",
+   "S": 755,
+   "spec": "file:$WORK/superpe_hw/sched_new/mem/chr1_f32_w4/place_l4.npz",
+   "chunk": 512,
+   "hw": 153336,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr1r32w4c512_rp16_20261126_213744.log",
+   "src": "lf_app4"
+  },
+  {
+   "name": "chr2 f8 WINDOW 4",
+   "matrix": "chr2_red8",
+   "S": 755,
+   "spec": "file:$WORK/superpe_hw/sched_new/mem/auto_chr2/autofill_F8_windows/place_l4.npz",
+   "chunk": 1024,
+   "hw": 167932,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr2r8w4_rp16_20261126_222327.log",
+   "src": "lf_app4"
+  },
+  {
+   "name": "chr2 f8 window 2",
+   "matrix": "chr2_red8",
+   "S": 755,
+   "spec": "file:$WORK/superpe_hw/sched_new/mem/auto_chr2/autofill_F8_windows/place_l2.npz",
+   "chunk": 1024,
+   "hw": 168045,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr2r8w2_rp16_20261126_224450.log",
+   "src": "lf_app4"
+  },
+  {
+   "name": "chr10 best square",
+   "matrix": "chr10_red128_c9",
+   "S": 755,
+   "spec": "file:$WORK/superpe_cur/hw_best/dld_S755_chr10best_sq/schedule.npz",
+   "chunk": 1024,
+   "hw": 98199,
+   "set": "fit",
+   "log": "$LOGS/offq_dld_S755_chr10best_sq_20261127_134612.log",
+   "src": "hw_best"
+  },
+  {
+   "name": "chr11 best square",
+   "matrix": "chr11_red64_c11",
+   "S": 755,
+   "spec": "file:$WORK/superpe_cur/hw_best/dld_S755_chr11best_sq/schedule.npz",
+   "chunk": 1024,
+   "hw": 98320,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr11best_sq_20261127_104749.log",
+   "src": "hw_best"
+  },
+  {
+   "name": "chr11f128 best square",
+   "matrix": "chr11_red128_c9",
+   "S": 755,
+   "spec": "file:$WORK/superpe_cur/hw_best/dld_S755_chr11f128best_sq/schedule.npz",
+   "chunk": 1024,
+   "hw": 96097,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr11f128best_sq_20261127_123622.log",
+   "src": "hw_best"
+  },
+  {
+   "name": "chr1f128 best square",
+   "matrix": "chr1_red128_c10",
+   "S": 755,
+   "spec": "file:$WORK/superpe_cur/hw_best/dld_S755_chr1f128best_sq/schedule.npz",
+   "chunk": 1024,
+   "hw": 130500,
+   "set": "fit",
+   "log": "$LOGS/offq_dld_S755_chr1f128best_sq_20261127_235738.log",
+   "src": "hw_best"
+  },
+  {
+   "name": "chr21 best square",
+   "matrix": "chr21_red64_c9",
+   "S": 755,
+   "spec": "file:$WORK/superpe_cur/hw_best/dld_S755_chr21best_sq/schedule.npz",
+   "chunk": 1024,
+   "hw": 52031,
+   "set": "fit",
+   "log": "$LOGS/offq_dld_S755_chr21best_sq_20261127_083438.log",
+   "src": "hw_best"
+  },
+  {
+   "name": "chr21v2 best square",
+   "matrix": "chr21_red128_c8",
+   "S": 755,
+   "spec": "file:$WORK/superpe_cur/hw_best/dld_S755_chr21v2best_sq/schedule.npz",
+   "chunk": 1024,
+   "hw": 49700,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr21v2best_sq_20261127_114429.log",
+   "src": "hw_best"
+  },
+  {
+   "name": "chr2f128 best square",
+   "matrix": "chr2_red128_c9",
+   "S": 755,
+   "spec": "file:$WORK/superpe_cur/hw_best/dld_S755_chr2f128best_sq/schedule.npz",
+   "chunk": 1024,
+   "hw": 131990,
+   "set": "fit",
+   "log": "$LOGS/offq_dld_S755_chr2f128best_sq_20261128_014723.log",
+   "src": "hw_best"
+  },
+  {
+   "name": "chr3f128 best square",
+   "matrix": "chr3_red128_c9",
+   "S": 755,
+   "spec": "file:$WORK/superpe_cur/hw_best/dld_S755_chr3f128best_sq/schedule.npz",
+   "chunk": 1024,
+   "hw": 119782,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr3f128best_sq_20261127_174752.log",
+   "src": "hw_best"
+  },
+  {
+   "name": "chr4f128 best square",
+   "matrix": "chr4_red128_c9",
+   "S": 755,
+   "spec": "file:$WORK/superpe_cur/hw_best/dld_S755_chr4f128best_sq/schedule.npz",
+   "chunk": 1024,
+   "hw": 116376,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr4f128best_sq_20261127_221435.log",
+   "src": "hw_best"
+  },
+  {
+   "name": "chr5 best square",
+   "matrix": "chr5_red128_c9",
+   "S": 755,
+   "spec": "file:$WORK/superpe_cur/hw_best/dld_S755_chr5best_sq/schedule.npz",
+   "chunk": 1024,
+   "hw": 111567,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr5best_sq_20261127_160133.log",
+   "src": "hw_best"
+  },
+  {
+   "name": "chr6 best square",
+   "matrix": "chr6_red128",
+   "S": 755,
+   "spec": "file:$WORK/superpe_cur/hw_best/dld_S755_chr6best_sq/schedule.npz",
+   "chunk": 1024,
+   "hw": 109186,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr6best_sq_20261127_152734.log",
+   "src": "hw_best"
+  },
+  {
+   "name": "chr7 best square",
+   "matrix": "chr7_red64_c10",
+   "S": 755,
+   "spec": "file:$WORK/superpe_cur/hw_best/dld_S755_chr7best_sq/schedule.npz",
+   "chunk": 1024,
+   "hw": 106581,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr7best_sq_20261127_161726.log",
+   "src": "hw_best"
+  },
+  {
+   "name": "chr8 best square",
+   "matrix": "chr8_red64_c10",
+   "S": 755,
+   "spec": "file:$WORK/superpe_cur/hw_best/dld_S755_chr8best_sq/schedule.npz",
+   "chunk": 1024,
+   "hw": 100743,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr8best_sq_20261127_121026.log",
+   "src": "hw_best"
+  },
+  {
+   "name": "chr9 best square",
+   "matrix": "chr9_red128_c9",
+   "S": 755,
+   "spec": "file:$WORK/superpe_cur/hw_best/dld_S755_chr9best_sq/schedule.npz",
+   "chunk": 1024,
+   "hw": 98634,
+   "set": "test",
+   "log": "$LOGS/offq_dld_S755_chr9best_sq_20261127_110535.log",
+   "src": "hw_best"
+  }
+ ]
+}

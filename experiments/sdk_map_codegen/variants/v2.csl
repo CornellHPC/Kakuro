@@ -1,0 +1,8 @@
+fn spmv_scatter(row_idx: i32, col_idx: i32,
+                y: [*]f32, x: [*]f32) void {
+  const yp = &y[@as(u16, row_idx)];
+  const xp = &x[@as(u16, col_idx)];
+  const yv = yp.*;
+  const xv = xp.*;
+  yp.* = yv + xv;
+}

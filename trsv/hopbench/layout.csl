@@ -1,0 +1,84 @@
+// layout.csl — per-hop latency microbenchmark, W x 1 row of PEs.
+//
+// Mode 0 "chain": PE0 sends n f32 wavelets EAST. Every PE 0 < px < k does the
+// exact chain step of a reduction:  fabin (down the ramp) -> @fadds with a
+// local vector -> fabout (up the ramp) EAST. PE k turns the stream around
+// (same op, sends WEST) and the PEs k-1 .. 1 do the same step westbound. PE0
+// receives and adds. Round trip = 2k link hops, 2k-1 PE-processed hops, timed
+// on PE0's own TSC. Slope of T(k) vs k = 2 x (per-hop cost of a chain).
+//
+// Mode 1 "router": same round trip to PE W-1 but through pass-through routes
+// (rx WEST -> tx EAST, no RAMP) on the intermediate PEs; only PE W-1 does a
+// PE-processed hop. Isolates link+router latency from ramp+microthread cost.
+//
+// Colors: CF0/CF1 chain eastbound (parity alternated), CB0/CB1 chain westbound,
+// TF / TB pass-through east / west. memcpy owns 21-23.
+
+param W: i16;
+param NMAX: u16;
+
+const CF0: color = @get_color(0);
+const CF1: color = @get_color(1);
+const CB0: color = @get_color(2);
+const CB1: color = @get_color(3);
+const TF:  color = @get_color(4);
+const TB:  color = @get_color(5);
+
+const memcpy = @import_module("<memcpy/get_params>", .{ .width = W, .height = 1 });
+
+layout {
+  @set_rectangle(W, 1);
+
+  for (@range(i16, W)) |px| {
+    const cf_tx: color = if (px % 2 == 0) CF0 else CF1;   // I send east on my parity
+    const cf_rx: color = if (px % 2 == 0) CF1 else CF0;   // west neighbour's parity
+    const cb_tx: color = if (px % 2 == 0) CB0 else CB1;   // I send west on my parity
+    const cb_rx: color = if (px % 2 == 0) CB1 else CB0;   // east neighbour's parity
+
+    @set_tile_code(px, 0, "pe_program.csl", .{
+      .memcpy_params = memcpy.get_params(px),
+      .W     = W,
+      .NMAX  = NMAX,
+      .cf_tx = cf_tx,
+      .cf_rx = cf_rx,
+      .cb_tx = cb_tx,
+      .cb_rx = cb_rx,
+      .tf    = TF,
+      .tb    = TB,
+    });
+
+    // chain eastbound: send on cf_tx, receive on cf_rx
+    if (px < W - 1) {
+      @set_color_config(px, 0, cf_tx, .{ .routes = .{ .rx = .{RAMP}, .tx = .{EAST} } });
+    }
+    if (px > 0) {
+      @set_color_config(px, 0, cf_rx, .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+    }
+    // chain westbound: send on cb_tx, receive on cb_rx
+    if (px > 0) {
+      @set_color_config(px, 0, cb_tx, .{ .routes = .{ .rx = .{RAMP}, .tx = .{WEST} } });
+    }
+    if (px < W - 1) {
+      @set_color_config(px, 0, cb_rx, .{ .routes = .{ .rx = .{EAST}, .tx = .{RAMP} } });
+    }
+    // pass-through east (PE0 -> routers -> PE W-1) and back
+    if (px == 0) {
+      @set_color_config(px, 0, TF, .{ .routes = .{ .rx = .{RAMP}, .tx = .{EAST} } });
+      @set_color_config(px, 0, TB, .{ .routes = .{ .rx = .{EAST}, .tx = .{RAMP} } });
+    } else if (px == W - 1) {
+      @set_color_config(px, 0, TF, .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+      @set_color_config(px, 0, TB, .{ .routes = .{ .rx = .{RAMP}, .tx = .{WEST} } });
+    } else {
+      @set_color_config(px, 0, TF, .{ .routes = .{ .rx = .{WEST}, .tx = .{EAST} } });
+      @set_color_config(px, 0, TB, .{ .routes = .{ .rx = .{EAST}, .tx = .{WEST} } });
+    }
+  }
+
+  @export_name("cfg",      [*]i32, true);
+  @export_name("local",    [*]f32, true);
+  @export_name("buf",      [*]f32, true);
+  @export_name("out",      [*]f32, true);
+  @export_name("time_buf", [*]u32, true);
+  @export_name("dbg",      [*]u32, true);
+  @export_name("run_bench", fn()void);
+}

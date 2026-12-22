@@ -1,0 +1,84 @@
+// layout.csl — SpMV / GRG traversal, W x H PE grid
+
+param W: i16;
+param H: i16;
+param num_rows: i16;
+param num_cols: i16;
+param max_nnz: i16;
+param rows_per_PE: i16;
+param cols_per_PE: i16;
+param RCB: i16 = 0;   // pe_program.csl: 1 = packed byte offsets (rc_indices), 0 = row_indices + col_indices
+
+const reduce_A_color: color = @get_color(0);
+const reduce_B_color: color = @get_color(1);
+// NOTE: all H rows share reduce_color; safe because E-W links are physically
+// disjoint across rows — no routing conflict between independent row reduces.
+
+const memcpy = @import_module("<memcpy/get_params>", .{
+  .width  = W,
+  .height = H,
+});
+
+layout {
+  @set_rectangle(W, H);
+
+  for (@range(i16, W)) |px| {
+    for (@range(i16, H)) |py| {
+
+      if (px % 2 == 0) {
+        @set_tile_code(px, py, "pe_program.csl", .{
+          .memcpy_params = memcpy.get_params(px),
+          .W             = W,
+          .H             = H,
+          .max_nnz       = max_nnz,
+          .rows_per_PE   = rows_per_PE,
+          .cols_per_PE   = cols_per_PE,
+          .RCB           = RCB,
+          .reduce_rx_color  = reduce_B_color,
+          .reduce_tx_color  = reduce_A_color,
+        });
+      } else {
+        @set_tile_code(px, py, "pe_program.csl", .{
+          .memcpy_params = memcpy.get_params(px),
+          .W             = W,
+          .H             = H,
+          .max_nnz       = max_nnz,
+          .rows_per_PE   = rows_per_PE,
+          .cols_per_PE   = cols_per_PE,
+          .RCB           = RCB,
+          .reduce_rx_color  = reduce_A_color,
+          .reduce_tx_color  = reduce_B_color,
+        });
+      }
+
+      // --- Reduction EAST chain routing ---
+      // Even PEs: send on reduce_A (RAMP->EAST), recv on reduce_B (WEST->RAMP)
+      // Odd PEs:  send on reduce_B (RAMP->EAST), recv on reduce_A (WEST->RAMP)
+      if (px % 2 == 0) {
+        @set_color_config(px, py, reduce_A_color, .{
+          .routes = .{ .rx = .{RAMP}, .tx = .{EAST} },
+        });
+        @set_color_config(px, py, reduce_B_color, .{
+          .routes = .{ .rx = .{WEST}, .tx = .{RAMP} },
+        });
+      } else {
+        @set_color_config(px, py, reduce_B_color, .{
+          .routes = .{ .rx = .{RAMP}, .tx = .{EAST} },
+        });
+        @set_color_config(px, py, reduce_A_color, .{
+          .routes = .{ .rx = .{WEST}, .tx = .{RAMP} },
+        });
+      }
+    }
+  }
+
+  @export_name("rc_indices",   [*]u32, true);
+  @export_name("row_indices",  [*]i32, true);
+  @export_name("col_indices",  [*]i32, true);
+  @export_name("nnz_count",    [*]i32, true);
+  @export_name("x_chunk",      [*]f32, true);
+  @export_name("y_partial",    [*]f32, true);
+  @export_name("spmv_compute", fn()void);
+  @export_name("trivial", fn()void);
+  @export_name("time_buf_u16", [*]u32, true);
+}

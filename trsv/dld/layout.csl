@@ -1,0 +1,350 @@
+// layout.csl — DLD sparse triangular solve (docs/design/solver.md) on an S x S grid.
+//
+//   x = (I - N)^{-1} b~   (N strictly lower triangular, any values; L x = b prescaled on the host)
+//
+// Row i / column j of N belong to class pi(i) (a host table, not i mod S): N[i, j] lives on
+// PE(px = pi(j), py = pi(i)). Per chunk (class v, round r, piece t): PE row v reduces its partial
+// sums into the diagonal PE(v, v) with a TWO-PHASE chain, the diagonal applies the chunk's intra-class
+// edges (local solve) and multicasts the finished chunk down PE column v.
+//
+// Two-phase reduce, per side of the diagonal (d = distance to the diagonal, 1..dmax):
+//   segments of G PEs (G odd): segment k = d in [kG+1, (k+1)G]; its LEADER is d = kG+1 (nearest the
+//   diagonal), the rest are MEMBERS. Members chain toward their leader on C0/C1 (one CE hop each);
+//   leaders chain toward the diagonal on L0/L1, passing the members' routers (router-only hops).
+//   Fill ~ 12 G + (dmax/G)(12 + 2 G) cycles instead of 12 dmax (trsv/ v1).
+// Colors (identical binding on every PE, pe_program.csl): C0, C1 segment chain; L0, L1 leader chain;
+// BC column multicast. Parity rule (both colors of a pair are a function of px only, G odd):
+//   east side (px < py, sends EAST): send X[(px+1)%2], receive X[px%2]
+//   west side (px > py, sends WEST): send X[px%2],     receive X[(px+1)%2]
+//   diagonal: receives L[py%2] from the WEST and L[(py+1)%2] from the EAST (different colors).
+// Routes are per-PE configuration; the PE code is the same everywhere (roles from px, py at runtime),
+// so cslc builds one program per memcpy column. Memcpy reserves colors 21-23, iq 0/1, oq 0.
+
+param S: i16;
+param G: u16;
+param CHUNK: u16;
+param R: u16;
+param NR: u16;
+param MAX_NNZ: u16;
+param MAX_SLOTS: u16;
+param MAX_CH: u16;
+param MAX_X: u16;
+param MAX_Y: u16;
+param XC: u16;
+param MAX_LOC: u16;
+param VALUED: u16;
+param MAX_TS: u16;
+param PROF: u16;
+param PROFW: u16 = 2;    // words per event-log entry (pe_program.csl prof_buf): 2, or 1 = compact
+param COMBINE: u16;
+param COLBUF: u16;
+param AUTOZERO: u16;
+param XTAB: u16;
+param IO16: u16;
+param TRIM: u16;
+param ALIGN: u16;
+param ALIGNX: u16;
+param RP16: u16;
+param PT16: u16 = 0;    // 1: the index tables are u16 (pe_program.csl PT16)
+const PT: type = if (PT16 != 0) u16 else i32;
+param NB: u16;
+param MAX_VNZ: u16;
+param NPC: u16;          // PCA on the wafer: components kept for the deflation (0 = no PCA code)
+param QROLE: u16;        // 1: role-specific queue binding (pe_program.csl UPAR / DPAR / QDIAG per PE)
+param MVAL: u16;         // MIRROR: 1 = the coupling D is not 1 (m_val)
+param MIRROR: u16;       // 1: the single-storage fused operator: DOWN on UP's tables over the perpendicular set
+                         // (colors 5-9, queues 5-7; needs QROLE = 1). Its routes are UP's transposed:
+                         // (px, py) -> (py, px), EAST -> SOUTH, WEST -> NORTH (two-phase column reduce into PE(px, px),
+                         // row multicast from PE(py, py))
+param YDST: u16 = 0;     // 1: same homes with several words per PE (pe_program.csl y_dst)
+param GOSTART: u16 = 0;  // > 0: the solve starts on a wavelet from PE (0, S - 1) (pe_program.csl go_arm), color GO
+param FIFOPAD: u16 = 0;  // 1: every solve leaves the COMBINE FIFO's pointers where it found them (pe_program.csl fifo_pad)
+param MAP2: u16 = 0;     // 1: the apply takes two nonzeros per @map callback (pe_program.csl scatter_add2_bo)
+
+const C0: color = @get_color(0);
+const C1: color = @get_color(1);
+const L0: color = @get_color(2);
+const L1: color = @get_color(3);
+const BC: color = @get_color(4);
+
+const GI: i16 = @as(i16, G);
+
+const memcpy = @import_module("<memcpy/get_params>", .{
+  .width  = S,
+  .height = S,
+});
+
+fn cpar(p: i16) color {
+  return if (p % 2 == 0) C0 else C1;
+}
+fn lpar(p: i16) color {
+  return if (p % 2 == 0) L0 else L1;
+}
+const DC0: color = @get_color(5);
+const DC1: color = @get_color(6);
+const DL0: color = @get_color(7);
+const DL1: color = @get_color(8);
+const DBC: color = @get_color(9);
+const GO: color = @get_color(10);   // GOSTART: the start wavelet
+fn dcpar(p: i16) color {
+  return if (p % 2 == 0) DC0 else DC1;
+}
+fn dlpar(p: i16) color {
+  return if (p % 2 == 0) DL0 else DL1;
+}
+
+layout {
+  @set_rectangle(S, S);
+
+  for (@range(i16, S)) |px| {
+    for (@range(i16, S)) |py| {
+      @set_tile_code(px, py, "pe_program.csl", .{
+        .memcpy_params = memcpy.get_params(px),
+        .S = S, .G = G, .CHUNK = CHUNK, .R = R, .NR = NR,
+        .MAX_NNZ = MAX_NNZ, .MAX_SLOTS = MAX_SLOTS, .MAX_CH = MAX_CH, .MAX_X = MAX_X, .MAX_Y = MAX_Y, .XC = XC,
+        .MAX_LOC = MAX_LOC, .VALUED = VALUED, .MAX_TS = MAX_TS, .PROF = PROF, .PROFW = PROFW, .COMBINE = COMBINE, .COLBUF = COLBUF, .AUTOZERO = AUTOZERO,
+        .XTAB = XTAB, .IO16 = IO16, .TRIM = TRIM, .ALIGN = ALIGN, .ALIGNX = ALIGNX, .RP16 = RP16, .PT16 = PT16,
+        .NB = NB, .MAX_VNZ = MAX_VNZ, .NPC = NPC, .YDST = YDST, .GOSTART = GOSTART, .FIFOPAD = FIFOPAD, .MAP2 = MAP2,
+        .QROLE = QROLE, .MIRROR = MIRROR, .MVAL = MVAL,
+        .UPAR = if (QROLE == 0) 0 else (if (px == py) @as(u16, py % 2) else (if (px < py) @as(u16, px % 2) else @as(u16, (px + 1) % 2))),
+        .DPAR = if (QROLE == 0) 0 else (if (px == py) @as(u16, px % 2) else (if (py < px) @as(u16, py % 2) else @as(u16, (py + 1) % 2))),
+        .QDIAG = if (QROLE != 0 and px == py) 1 else 0,
+      });
+
+      // ---- two-phase row reduce (E-W links) ----
+      if (px == py) {
+        if (py > 0) {
+          @set_color_config(px, py, lpar(py), .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+        }
+        if (py < S - 1) {
+          @set_color_config(px, py, lpar(py + 1), .{ .routes = .{ .rx = .{EAST}, .tx = .{RAMP} } });
+        }
+      } else if (px < py) {
+        // east side: chain flows EAST toward the diagonal
+        const d: i16 = py - px;
+        const dmax: i16 = py;
+        const leader: bool = (d - 1) % GI == 0;
+        const seg_rx: bool = (d < dmax) and (d % GI != 0);
+        if (leader) {
+          @set_color_config(px, py, lpar(px + 1), .{ .routes = .{ .rx = .{RAMP}, .tx = .{EAST} } });
+          if (d + GI <= dmax) {
+            @set_color_config(px, py, lpar(px), .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+          }
+        } else {
+          @set_color_config(px, py, cpar(px + 1), .{ .routes = .{ .rx = .{RAMP}, .tx = .{EAST} } });
+          // the next leader's chain (leader of segment k+1) passes this member's router
+          const dl: i16 = ((d - 1) / GI + 1) * GI + 1;
+          if (dl <= dmax) {
+            @set_color_config(px, py, lpar(py - dl + 1), .{ .routes = .{ .rx = .{WEST}, .tx = .{EAST} } });
+          }
+        }
+        if (seg_rx) {
+          @set_color_config(px, py, cpar(px), .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+        }
+      } else {
+        // west side: chain flows WEST toward the diagonal
+        const d: i16 = px - py;
+        const dmax: i16 = S - 1 - py;
+        const leader: bool = (d - 1) % GI == 0;
+        const seg_rx: bool = (d < dmax) and (d % GI != 0);
+        if (leader) {
+          @set_color_config(px, py, lpar(px), .{ .routes = .{ .rx = .{RAMP}, .tx = .{WEST} } });
+          if (d + GI <= dmax) {
+            @set_color_config(px, py, lpar(px + 1), .{ .routes = .{ .rx = .{EAST}, .tx = .{RAMP} } });
+          }
+        } else {
+          @set_color_config(px, py, cpar(px), .{ .routes = .{ .rx = .{RAMP}, .tx = .{WEST} } });
+          const dl: i16 = ((d - 1) / GI + 1) * GI + 1;
+          if (dl <= dmax) {
+            @set_color_config(px, py, lpar(py + dl), .{ .routes = .{ .rx = .{EAST}, .tx = .{WEST} } });
+          }
+        }
+        if (seg_rx) {
+          @set_color_config(px, py, cpar(px + 1), .{ .routes = .{ .rx = .{EAST}, .tx = .{RAMP} } });
+        }
+      }
+
+      // ---- MIRROR: the perpendicular set, UP's two routes transposed ----
+      if (MIRROR != 0) {
+        // two-phase column reduce (N-S links) into PE(px, px)
+        if (px == py) {
+          if (px > 0) {
+            @set_color_config(px, py, dlpar(px), .{ .routes = .{ .rx = .{NORTH}, .tx = .{RAMP} } });
+          }
+          if (px < S - 1) {
+            @set_color_config(px, py, dlpar(px + 1), .{ .routes = .{ .rx = .{SOUTH}, .tx = .{RAMP} } });
+          }
+        } else if (py < px) {
+          // above the diagonal: the chain flows SOUTH (UP's east side)
+          const d: i16 = px - py;
+          const dmax: i16 = px;
+          const leader: bool = (d - 1) % GI == 0;
+          const seg_rx: bool = (d < dmax) and (d % GI != 0);
+          if (leader) {
+            @set_color_config(px, py, dlpar(py + 1), .{ .routes = .{ .rx = .{RAMP}, .tx = .{SOUTH} } });
+            if (d + GI <= dmax) {
+              @set_color_config(px, py, dlpar(py), .{ .routes = .{ .rx = .{NORTH}, .tx = .{RAMP} } });
+            }
+          } else {
+            @set_color_config(px, py, dcpar(py + 1), .{ .routes = .{ .rx = .{RAMP}, .tx = .{SOUTH} } });
+            const dl: i16 = ((d - 1) / GI + 1) * GI + 1;
+            if (dl <= dmax) {
+              @set_color_config(px, py, dlpar(px - dl + 1), .{ .routes = .{ .rx = .{NORTH}, .tx = .{SOUTH} } });
+            }
+          }
+          if (seg_rx) {
+            @set_color_config(px, py, dcpar(py), .{ .routes = .{ .rx = .{NORTH}, .tx = .{RAMP} } });
+          }
+        } else {
+          // below the diagonal: the chain flows NORTH (UP's west side)
+          const d: i16 = py - px;
+          const dmax: i16 = S - 1 - px;
+          const leader: bool = (d - 1) % GI == 0;
+          const seg_rx: bool = (d < dmax) and (d % GI != 0);
+          if (leader) {
+            @set_color_config(px, py, dlpar(py), .{ .routes = .{ .rx = .{RAMP}, .tx = .{NORTH} } });
+            if (d + GI <= dmax) {
+              @set_color_config(px, py, dlpar(py + 1), .{ .routes = .{ .rx = .{SOUTH}, .tx = .{RAMP} } });
+            }
+          } else {
+            @set_color_config(px, py, dcpar(py), .{ .routes = .{ .rx = .{RAMP}, .tx = .{NORTH} } });
+            const dl: i16 = ((d - 1) / GI + 1) * GI + 1;
+            if (dl <= dmax) {
+              @set_color_config(px, py, dlpar(px + dl), .{ .routes = .{ .rx = .{SOUTH}, .tx = .{NORTH} } });
+            }
+          }
+          if (seg_rx) {
+            @set_color_config(px, py, dcpar(py + 1), .{ .routes = .{ .rx = .{SOUTH}, .tx = .{RAMP} } });
+          }
+        }
+        // row multicast (E-W links), root = PE(py, py)
+        if (S > 1) {
+          if (px == py) {
+            if (px == 0) {
+              @set_color_config(px, py, DBC, .{ .routes = .{ .rx = .{RAMP}, .tx = .{EAST} } });
+            } else if (px == S - 1) {
+              @set_color_config(px, py, DBC, .{ .routes = .{ .rx = .{RAMP}, .tx = .{WEST} } });
+            } else {
+              @set_color_config(px, py, DBC, .{ .routes = .{ .rx = .{RAMP}, .tx = .{WEST, EAST} } });
+            }
+          } else if (px < py) {
+            if (px == 0) {
+              @set_color_config(px, py, DBC, .{ .routes = .{ .rx = .{EAST}, .tx = .{RAMP} } });
+            } else {
+              @set_color_config(px, py, DBC, .{ .routes = .{ .rx = .{EAST}, .tx = .{RAMP, WEST} } });
+            }
+          } else {
+            if (px == S - 1) {
+              @set_color_config(px, py, DBC, .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP} } });
+            } else {
+              @set_color_config(px, py, DBC, .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP, EAST} } });
+            }
+          }
+        }
+      }
+
+      // ---- GOSTART: one wavelet from PE (0, S - 1): east along the last PE row, north up every PE column ----
+      if (GOSTART != 0 and S > 1) {
+        if (py == S - 1) {
+          if (px == 0) {
+            @set_color_config(px, py, GO, .{ .routes = .{ .rx = .{RAMP}, .tx = .{EAST, NORTH} } });
+          } else if (px == S - 1) {
+            @set_color_config(px, py, GO, .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP, NORTH} } });
+          } else {
+            @set_color_config(px, py, GO, .{ .routes = .{ .rx = .{WEST}, .tx = .{RAMP, EAST, NORTH} } });
+          }
+        } else if (py == 0) {
+          @set_color_config(px, py, GO, .{ .routes = .{ .rx = .{SOUTH}, .tx = .{RAMP} } });
+        } else {
+          @set_color_config(px, py, GO, .{ .routes = .{ .rx = .{SOUTH}, .tx = .{RAMP, NORTH} } });
+        }
+      }
+
+      // ---- column multicast (N-S links), root = PE(px, px) (as trsv/ v1) ----
+      if (S > 1) {
+        if (px == py) {
+          if (py == 0) {
+            @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{RAMP}, .tx = .{SOUTH} } });
+          } else if (py == S - 1) {
+            @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{RAMP}, .tx = .{NORTH} } });
+          } else {
+            @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{RAMP}, .tx = .{NORTH, SOUTH} } });
+          }
+        } else if (py < px) {
+          if (py == 0) {
+            @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{SOUTH}, .tx = .{RAMP} } });
+          } else {
+            @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{SOUTH}, .tx = .{RAMP, NORTH} } });
+          }
+        } else {
+          if (py == S - 1) {
+            @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{NORTH}, .tx = .{RAMP} } });
+          } else {
+            @set_color_config(px, py, BC, .{ .routes = .{ .rx = .{NORTH}, .tx = .{RAMP, SOUTH} } });
+          }
+        }
+      }
+    }
+  }
+
+  // host-written tables
+  @export_name("nz_slot",  [*]i32, true);
+  // exported only when the build uses them (every export costs code in the memcpy runtime)
+  if (VALUED != 0) { @export_name("nz_val",   [*]f32, true); }
+  if (VALUED == 2) { @export_name("nz_vseg",  [*]PT, true); }
+  @export_name("nz_seg",   [*]PT, true);
+  if (RP16 == 1) {
+    @export_name("red_pos",  [*]u16, true);
+  } else {
+    @export_name("red_pos",  [*]i32, true);
+  }
+  @export_name("red_seg",  [*]PT, true);
+  @export_name("len_row",  [*]PT, true);
+  @export_name("len_col",  [*]PT, true);
+  @export_name("need",     [*]PT, true);
+  @export_name("q_row",    [*]PT, true);
+  @export_name("q_col",    [*]PT, true);
+  @export_name("loc_pair", [*]u32, true);
+  if (VALUED != 0) { @export_name("loc_val",  [*]f32, true); }
+  @export_name("loc_seg",  [*]PT, true);
+  @export_name("x_local",  [*]f32, true);
+  @export_name("x_pos",    [*]PT, true);
+  @export_name("x_seg",    [*]PT, true);
+  @export_name("y_pos",    [*]PT, true);
+  @export_name("y_seg",    [*]PT, true);
+  if (YDST != 0) { @export_name("y_dst", [*]PT, true); }
+  if (MIRROR != 0) {
+    @export_name("need_d", [*]PT, true);
+    @export_name("m_val",  [*]f32, true);
+    @export_name("w_out",  [*]f32, true);
+  }
+  // device-written outputs
+  @export_name("y_local",  [*]f32, true);
+  if ((IO16 & 1) != 0) { @export_name("y_half",   [*]f16, true); }
+  if ((IO16 & 12) != 0) { @export_name("y_pack",   [*]u16, true); }
+  @export_name("y_tail",   [*]f32, true);
+  if ((IO16 & 1) != 0) { @export_name("yh_tail",  [*]f16, true); }
+  if ((IO16 & 2) != 0) { @export_name("x_half",   [*]f16, true); }
+  @export_name("time_buf", [*]u32, true);
+  if (PROF > 0) { @export_name("prof_buf", [*]u32, true); @export_name("prof_window", fn(u16)void); }
+  @export_name("dld_solve", fn()void);
+  if (NB > 1) {                  // batched launch and m applications in one launch (both need --batch)
+    @export_name("dld_batch", fn()void);
+    @export_name("dld_iter", fn(u16, u16, u16, u16, u16)void);
+  }
+  @export_name("dld_init", fn()void);
+  if (NPC > 0) {
+    // PCA on the wafer (pe_program.csl: dld_pca, pca_project, pca_store)
+    @export_name("pcs",      [*]f32, true);
+    @export_name("pca_cfg",  [*]f32, true);
+    @export_name("pca_hist", [*]f32, true);
+    @export_name("pca_cyc",  [*]u32, true);
+    @export_name("dld_pca", fn(u16, u16)void);
+    @export_name("pca_project", fn(u16)void);
+    @export_name("pca_store", fn(u16)void);
+    @export_name("lz_in",    [*]f32, true);
+    @export_name("lz_out",   [*]f32, true);
+    @export_name("dld_lanczos", fn(u16, u16)void);
+    @export_name("lz_ritz", fn(u16, u16, u16)void);
+  }
+}

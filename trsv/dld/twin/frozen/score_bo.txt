@@ -1,0 +1,16 @@
+SCORE,fN_c21,start=hs,pool=bo,ev_log=55.05,twin=45147,chip_median=45297,err=-0.33%,2026-12-13T19:09:34Z
+SCORE,fN_c1,start=hs,pool=bo,ev_log=55.05,twin=126605,chip_median=126346,err=+0.20%,2026-12-13T19:32:53Z
+SCORE,fN_f21g,start=go,pool=bo,ev_log=55.05,twin=44384,chip_median=44156,err=+0.52%,2026-12-13T19:36:16Z
+SCORE,fN_chr21b,start=go,pool=bo,ev_log=55.05,twin=46716,chip_median=46847,err=-0.28%,2026-12-13T19:41:01Z
+SCORE,fN_chr9,start=go,pool=bo,ev_log=55.05,twin=90726,chip_median=90937,err=-0.23%,2026-12-13T19:54:42Z
+SCORE,fN_chr11,start=go,pool=bo,ev_log=55.05,twin=89269,chip_median=89662,err=-0.44%,2026-12-13T20:08:20Z
+SCORE,fN_chr10,start=go,pool=bo,ev_log=55.05,twin=91448,chip_median=91633,err=-0.20%,2026-12-13T20:22:26Z
+SCORE,fN_chr8,start=go,pool=bo,ev_log=55.05,twin=93170,chip_median=93381,err=-0.23%,2026-12-13T20:36:18Z
+SCORE,fN_chr5,start=go,pool=bo,ev_log=55.05,twin=106338,chip_median=106102,err=+0.22%,2026-12-13T20:54:05Z
+SCORE,fN_chr4,start=go,pool=bo,ev_log=55.05,twin=109065,chip_median=108557,err=+0.47%,2026-12-13T21:14:39Z
+SCORE,fN_chr3,start=go,pool=bo,ev_log=55.05,twin=112256,chip_median=112352,err=-0.09%,2026-12-13T21:37:33Z
+SCORE,fN_chr2,start=go,pool=bo,ev_log=55.05,twin=127887,chip_median=127946,err=-0.05%,2026-12-13T22:13:55Z
+SCORE,fN_chr11b,start=go,pool=bo,ev_log=55.05,twin=92347,chip_median=90891,err=+1.60%,2026-12-13T22:27:36Z
+SCORE,fN_g7,start=go,pool=bo,ev_log=55.05,twin=101069,chip_median=100854,err=+0.21%,2026-12-13T22:39:05Z
+SCORE,fN_chr6,start=go,pool=bo,ev_log=55.05,twin=105185,chip_median=105360,err=-0.17%,2026-12-13T22:54:35Z
+SCORE,fN_c1g,start=go,pool=bo,ev_log=55.05,twin=126196,chip_median=127054,err=-0.68%,2026-12-13T23:16:39Z

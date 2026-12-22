@@ -1,0 +1,5 @@
+fL_c21-fN_c21: chip member r0 d = +4.0 + 60.39 n (all PEs: slope 11.09); twin member slope 46.25 at ev_log 41 (intercept +3.1; all PEs 10.13), 50.88 at ev_log 46 (intercept +3.4; all PEs 10.82), 59.09 at ev_log 55 (intercept +3.9; all PEs 10.66), 67.37 at ev_log 64 (intercept +4.5; all PEs 10.51) -> ev_log 56.40 interpolated
+fL_f21g-fN_f21g: chip member r0 d = +3.9 + 59.24 n (all PEs: slope 11.13); twin member slope 46.32 at ev_log 41 (intercept +3.1; all PEs 10.23), 50.97 at ev_log 46 (intercept +3.4; all PEs 10.94), 59.25 at ev_log 55 (intercept +4.0; all PEs 10.77), 67.53 at ev_log 64 (intercept +4.5; all PEs 10.65) -> ev_log 54.99 interpolated
+fL_g7-fN_g7: chip member r0 d = +3.9 + 59.19 n (all PEs: slope 11.52); twin member slope 46.26 at ev_log 41 (intercept +3.1; all PEs 10.56), 50.88 at ev_log 46 (intercept +3.4; all PEs 11.31), 59.15 at ev_log 55 (intercept +3.9; all PEs 11.25), 67.39 at ev_log 64 (intercept +4.5; all PEs 11.22) -> ev_log 55.05 interpolated
+EV_CAL,ev_log=55.05,fits=56.40/54.99/55.05,pairs=3,rule=member_round0
+wrote $WORK/final/pm/work/ev_log.txt

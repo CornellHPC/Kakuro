@@ -1,0 +1,173 @@
+{
+  "host": {
+    "system": "Mac / Apple M3 Pro",
+    "fixture": "synthetic word frames, 4 x 10 tiles of 5, 8 or 10 bands, seed 20261207",
+    "bytes": 134500352,
+    "bands": 304,
+    "prefetch": 4,
+    "boundary": "archive band open, read, decode and maximum count. File-cache warm, output hashing only in separate verification passes.",
+    "records": [
+      {
+        "codec": "zlib",
+        "sha256": "4e51db9de426298d00a0af468380484c59158794cd5c061d104f2bd4fa267082",
+        "compressed_bytes": 41879011,
+        "trials": [
+          {
+            "mode": "baseline",
+            "seconds": 0.08514741700491868,
+            "peak_rss_kib": 80352
+          },
+          {
+            "mode": "candidate",
+            "seconds": 0.06447083401144482,
+            "peak_rss_kib": 82112
+          },
+          {
+            "mode": "candidate",
+            "seconds": 0.06668787499074824,
+            "peak_rss_kib": 84192
+          },
+          {
+            "mode": "baseline",
+            "seconds": 0.08507316699251533,
+            "peak_rss_kib": 80784
+          },
+          {
+            "mode": "baseline",
+            "seconds": 0.08583825000096112,
+            "peak_rss_kib": 80608
+          },
+          {
+            "mode": "candidate",
+            "seconds": 0.06650395801989362,
+            "peak_rss_kib": 82592
+          },
+          {
+            "mode": "candidate",
+            "seconds": 0.06540833399049006,
+            "peak_rss_kib": 86064
+          },
+          {
+            "mode": "baseline",
+            "seconds": 0.1072637909965124,
+            "peak_rss_kib": 83872
+          }
+        ]
+      },
+      {
+        "codec": "zstd",
+        "sha256": "4e51db9de426298d00a0af468380484c59158794cd5c061d104f2bd4fa267082",
+        "compressed_bytes": 42262963,
+        "trials": [
+          {
+            "mode": "baseline",
+            "seconds": 0.06383120900136419,
+            "peak_rss_kib": 66000
+          },
+          {
+            "mode": "candidate",
+            "seconds": 0.046793291985522956,
+            "peak_rss_kib": 64720
+          },
+          {
+            "mode": "candidate",
+            "seconds": 0.04823958300403319,
+            "peak_rss_kib": 66608
+          },
+          {
+            "mode": "baseline",
+            "seconds": 0.06375995898270048,
+            "peak_rss_kib": 65776
+          },
+          {
+            "mode": "baseline",
+            "seconds": 0.0646738329960499,
+            "peak_rss_kib": 66224
+          },
+          {
+            "mode": "candidate",
+            "seconds": 0.045886959007475525,
+            "peak_rss_kib": 64064
+          },
+          {
+            "mode": "candidate",
+            "seconds": 0.04681241698563099,
+            "peak_rss_kib": 63904
+          },
+          {
+            "mode": "baseline",
+            "seconds": 0.06552216701675206,
+            "peak_rss_kib": 68352
+          }
+        ]
+      }
+    ]
+  },
+  "fabric": {
+    "system": "Mac SDK 1.4 fabric simulator",
+    "grid": [
+      4,
+      3
+    ],
+    "matrix_shape": [
+      13,
+      15
+    ],
+    "tiles": 4,
+    "nnz": 51,
+    "inputs": 3,
+    "prefetch": 2,
+    "records": [
+      {
+        "direction": "gv",
+        "checked_pairs": 6,
+        "returned_npy_sha256": "3f540829297febc675c46548b371b28356793bbc6d691fa23a7fdca84777a271",
+        "fresh_groups": [
+          [
+            0,
+            1
+          ],
+          [
+            2
+          ]
+        ],
+        "preflight": "DIRECT_PREFLIGHT_OK gv files=11 bytes=79897 artifact=cs_64a6d55231cc108adde7a2d0b9dd7e21ef4d9494982e822c83572fc6069cfa89.tar.gz",
+        "archive_format": "spmv-packed-bands-v2",
+        "nnz": 51,
+        "a_bytes": 576,
+        "landing_bytes": 192,
+        "x_bytes": 128,
+        "y_bytes": 144,
+        "max_abs": 0.0
+      },
+      {
+        "direction": "gtw",
+        "checked_pairs": 6,
+        "returned_npy_sha256": "8700e5fcec7a1053f912330356d5d484792d94c8817b7a67d329fbf7ae62bffc",
+        "fresh_groups": [
+          [
+            0,
+            1
+          ],
+          [
+            2
+          ]
+        ],
+        "preflight": "DIRECT_PREFLIGHT_OK gtw files=11 bytes=80012 artifact=cs_64a6d55231cc108adde7a2d0b9dd7e21ef4d9494982e822c83572fc6069cfa89.tar.gz",
+        "archive_format": "spmv-packed-bands-zstd-v1",
+        "nnz": 51,
+        "a_bytes": 480,
+        "landing_bytes": 192,
+        "x_bytes": 128,
+        "y_bytes": 144,
+        "max_abs": 0.0
+      }
+    ],
+    "damaged_last_frame_preserved_output": true,
+    "local_hw_fabric": [
+      762,
+      1172
+    ],
+    "ran_on_wafer": false
+  }
+}
