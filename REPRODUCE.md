@@ -87,8 +87,8 @@ Timings on the Neocortex usernode:
   - **Download:** NERSC's public portal holds one `chrN.merged.igd.final.grg` per chromosome, in
     `https://portal.nersc.gov/cfs/m4341/mikado/grg/200k/` (200,000 individuals = 400,000 haplotypes) and
     `https://portal.nersc.gov/cfs/m4341/mikado/grg/500k/` (500,000 individuals = 1,000,000 haplotypes).
-    `bash trsv/fetch_grgs.sh $DATA [400k|1m|kgp|all] [N ...]` downloads the ones used here (400k: 12.5 GB, 1M: 27.2 GB, 1000 Genomes: 4.9 GB) and
-    checks each file's size, and its SHA-256 where `experiments/matched_inputs/README.md` §1 gives one. The 400k files
+    `bash trsv/fetch_grgs.sh $DATA [400k|1m|kgp|all] [N ...]` downloads chromosomes 1–22 by default (400k: 18.6 GB, 1M: 27.2 GB, 1000 Genomes: 4.9 GB).
+    It checks the size and SHA-256 of each file, including existing copies. The 400k files
     go to `$DATA/`, the 1M files to `$DATA/500k/`, with the link `$DATA/chr1.merged.igd.final_500k.grg` that the GH200
     and matched-input tools use.
 - **1000 Genomes:** The public high-coverage panel (3,202 individuals = 6,404 haplotypes), chromosomes 1–22, as GRGs.

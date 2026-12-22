@@ -1,111 +1,120 @@
 #!/bin/bash
-# fetch_grgs.sh <data dir> [400k|1m|kgp|all] [N ...]: the GRGs of the experiments, from NERSC's public portal
-# (https://portal.nersc.gov/cfs/m4341/mikado/grg/{200k,500k}/chrN.merged.igd.final.grg and
-# .../mikado/grg/1000genome/<1000 Genomes name>). Checks every file's size, and its SHA-256 where experiments/matched_inputs/README.md section 1 gives one.
-#   400k (200,000 individuals = 400,000 haplotypes; chr1-11, chr21) -> <data dir>/chrN.merged.igd.final.grg
-#   1m   (500,000 individuals = 1,000,000 haplotypes; chr1-22)      -> <data dir>/500k/chrN.merged.igd.final.grg,
-#        plus the link <data dir>/chr1.merged.igd.final_500k.grg (the name the GH200 and matched-input tools use).
-#   kgp  (1000 Genomes high coverage, 3,202 individuals = 6,404 haplotypes; chr1-22)
-#        -> <data dir>/1000genome/1kGP_high_coverage_Illumina.chrN.filtered.SNV_INDEL_SV_phased_panel.igd.final.grg,
-#        plus the links <data dir>/kgp_chrN.grg (the names the GH200 and matched-input tools use).
-# N ...: only these chromosomes. 400k needs 12.5 GB, 1m 27.2 GB, kgp 4.9 GB. A file already there with the right size is kept. Nothing about this machine or
-# project is sent: a plain GET with curl's default headers.
+# fetch_grgs.sh <data dir> [400k|1m|kgp|all] [N ...]: download GRGs from NERSC's public portal.
+# Each set includes chr1-22 unless specific chromosome numbers are given.
+#   400k (18.6 GB) -> <data dir>/chrN.merged.igd.final.grg
+#   1m   (27.2 GB) -> <data dir>/500k/chrN.merged.igd.final.grg
+#   kgp  (4.9 GB)  -> <data dir>/1000genome/<1000 Genomes name>
+# Existing files are reused only if both size and SHA-256 match.
 set -euo pipefail
-D=${1:?usage: fetch_grgs.sh <data dir> [400k|1m|kgp|all] [N ...]}; SET=${2:-all}; shift; [[ $# -gt 0 ]] && shift
-ONLY=" $* "
-pick() { [[ $ONLY == "  " || $ONLY == *" $1 "* ]]; }
+D=${1:?usage: fetch_grgs.sh <data dir> [400k|1m|kgp|all] [N ...]}
+SET=${2:-all}
+shift
+if (( $# )); then shift; fi
 B=https://portal.nersc.gov/cfs/m4341/mikado/grg
-K=$B/1000genome
-kname() { echo "1kGP_high_coverage_Illumina.chr$1.filtered.SNV_INDEL_SV_phased_panel.igd.final.grg"; }
-bytes() { case $1 in
-  200k:1) echo 1539379644;;
-  200k:2) echo 1463993367;;
-  200k:3) echo 1218321616;;
-  200k:4) echo 1178713231;;
-  200k:5) echo 1122834300;;
-  200k:6) echo 1059679731;;
-  200k:7) echo 1016196335;;
-  200k:8) echo 924132194;;
-  200k:9) echo 888017283;;
-  200k:10) echo 910178037;;
-  200k:11) echo 858961935;;
-  200k:21) echo 320858701;;
-  500k:1) echo 2174737144;;
-  500k:2) echo 2054426732;;
-  500k:3) echo 1734355163;;
-  500k:4) echo 1681428687;;
-  500k:5) echo 1599952869;;
-  500k:6) echo 1516452106;;
-  500k:7) echo 1455871400;;
-  500k:8) echo 1330761938;;
-  500k:9) echo 1295981370;;
-  500k:10) echo 1316210492;;
-  500k:11) echo 1252116694;;
-  500k:12) echo 1299911219;;
-  500k:13) echo 981572886;;
-  500k:14) echo 943492414;;
-  500k:15) echo 997577474;;
-  500k:16) echo 986409929;;
-  500k:17) echo 958105874;;
-  500k:18) echo 898212251;;
-  500k:19) echo 781141415;;
-  500k:20) echo 796323380;;
-  500k:21) echo 543779838;;
-  500k:22) echo 583133948;;
-  kgp:1) echo 400145836;;
-  kgp:2) echo 410894932;;
-  kgp:3) echo 335087167;;
-  kgp:4) echo 322717659;;
-  kgp:5) echo 303578500;;
-  kgp:6) echo 290418424;;
-  kgp:7) echo 288416899;;
-  kgp:8) echo 260267187;;
-  kgp:9) echo 227489664;;
-  kgp:10) echo 245445891;;
-  kgp:11) echo 231492109;;
-  kgp:12) echo 232884564;;
-  kgp:13) echo 173925297;;
-  kgp:14) echo 160778656;;
-  kgp:15) echo 156846193;;
-  kgp:16) echo 172442791;;
-  kgp:17) echo 156788522;;
-  kgp:18) echo 140377482;;
-  kgp:19) echo 129311504;;
-  kgp:20) echo 121154692;;
-  kgp:21) echo 77003895;;
-  kgp:22) echo 83605390;;
-  *) echo 0;; esac; }
-sha() { case $1 in
-  200k:21) echo 6b998c5c372155c75f756d1943ae7846b0d7ca8f0f88f8221c20611210bc8fee;;
-  200k:1)  echo c585793baf6d31c5683f62c88d04be20ac4233afa6afe07ae01d3236e0c1a5e3;;
-  500k:1)  echo 2081e4c4280df35b4acf0f8176f5b6335027f2079820586bf705ec2902029dc2;;
-  kgp:1)   echo 34b380c764e98def2452c4bcf74cfec93ee35998f7e2fdcfeff22a47df2ae6fe;;
-  kgp:21)  echo eb2eb81cdbd93119f9543bc0ee14c0afec51be8273bcdc2a6546f43815c14797;;
-  *) echo "";; esac; }
-sha256() { if command -v sha256sum > /dev/null; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
-get() {   # key (set:chromosome) URL destination
-  local k=$1 u=$2 f=$3 want have
-  want=$(bytes "$k")
-  if [[ -f $f && $want -gt 0 && $(wc -c < "$f") -eq $want ]]; then echo "$f: present"; else
-    curl -fL --retry 3 --progress-bar -o "$f.part" "$u" || { rm -f "$f.part"; echo "$u: download failed" >&2; exit 1; }
-    mv "$f.part" "$f"; fi
-  have=$(wc -c < "$f" | tr -d ' ')
-  [[ $want -eq 0 || $have -eq $want ]] || { echo "$f: $have bytes, expected $want" >&2; exit 1; }
-  local h; h=$(sha "$k")
-  if [[ -n $h ]]; then [[ $(sha256 "$f") == "$h" ]] || { echo "$f: SHA-256 differs" >&2; exit 1; }; echo "$f: size and SHA-256 OK"
-  elif [[ $want -gt 0 ]]; then echo "$f: size OK"; else echo "$f: $have bytes (no recorded size)"; fi
+
+sha256=(sha256sum)
+command -v sha256sum >/dev/null || sha256=(shasum -a 256)
+valid() {
+  local sum
+  [[ -f $1 && $(wc -c < "$1") -eq $2 ]] || return 1
+  sum=$("${sha256[@]}" < "$1") || return 1
+  [[ ${sum%% *} == "$3" ]]
 }
-mkdir -p "$D"
-if [[ $SET == 400k || $SET == all ]]; then
-  for c in 1 2 3 4 5 6 7 8 9 10 11 21; do pick $c && get 200k:$c "$B/200k/chr$c.merged.igd.final.grg" "$D/chr$c.merged.igd.final.grg"; done
-fi
-if [[ $SET == 1m || $SET == all ]]; then
-  mkdir -p "$D/500k"
-  for c in $(seq 1 22); do pick $c && get 500k:$c "$B/500k/chr$c.merged.igd.final.grg" "$D/500k/chr$c.merged.igd.final.grg"; done
-  pick 1 && ln -sf 500k/chr1.merged.igd.final.grg "$D/chr1.merged.igd.final_500k.grg"
-fi
-if [[ $SET == kgp || $SET == all ]]; then
-  mkdir -p "$D/1000genome"
-  for c in $(seq 1 22); do pick $c || continue
-    get kgp:$c "$K/$(kname $c)" "$D/1000genome/$(kname $c)"; ln -sf "1000genome/$(kname $c)" "$D/kgp_chr$c.grg"; done
-fi
+
+while read -r cohort chr bytes hash; do
+  [[ $SET == all || $SET == "$cohort" ]] || continue
+  [[ $# == 0 || " $* " == *" $chr "* ]] || continue
+
+  case $cohort in
+    400k) path=200k/chr$chr.merged.igd.final.grg ;;
+    1m)   path=500k/chr$chr.merged.igd.final.grg ;;
+    kgp)  path=1000genome/1kGP_high_coverage_Illumina.chr$chr.filtered.SNV_INDEL_SV_phased_panel.igd.final.grg ;;
+  esac
+  file=$D/${path#200k/}
+  if ! valid "$file" "$bytes" "$hash"; then
+    mkdir -p "${file%/*}"
+    echo "Downloading $path"
+    trap 'rm -f "$file.part"' EXIT
+    curl -fL --retry 3 --progress-bar -o "$file.part" "$B/$path"
+    if ! valid "$file.part" "$bytes" "$hash"; then
+      echo "$path: size or SHA-256 mismatch" >&2
+      exit 1
+    fi
+    mv "$file.part" "$file"
+    trap - EXIT
+  fi
+  echo "$file: size and SHA-256 OK"
+
+  # Names used by the GH200 and matched-input tools.
+  case $cohort:$chr in
+    1m:1)  ln -sf "$path" "$D/chr1.merged.igd.final_500k.grg" ;;
+    kgp:*) ln -sf "$path" "$D/kgp_chr$chr.grg" ;;
+  esac
+done <<'GRGS'
+400k  1 1539379644 c585793baf6d31c5683f62c88d04be20ac4233afa6afe07ae01d3236e0c1a5e3
+400k  2 1463993367 47cbccbe79b7e328930dbc3e233a0834a93cf10c647344227ab555c52f2417c0
+400k  3 1218321616 287dd5804bf6922f03261add181ab01ac42dd7962adac49fe61b20edb4016e0c
+400k  4 1178713231 9c483ffd83fd9658a1925de4af7927c069f7650a55cea6eb2a5fd0ad9b5b5c3c
+400k  5 1122834300 164b8ab5fc2b4aaa71f729a287178ed8cc8a3057033fa55cb5c024f06016addb
+400k  6 1059679731 f3ac2103bdca5c3f7d66c2e228a23094ab33b502c6965a8dae7f493c90467897
+400k  7 1016196335 f9255b64068b5efb3a70861662c060d1760284750892d960b942ba3332174d8c
+400k  8  924132194 fb7d03f4c658a7549f1fbc1364cf57e9d9c7eac7e2aa9ad26619da066fb48600
+400k  9  888017283 ed0ceea9202a76b37eff02760f8012240ce7751c02f4d258570d457775fcf717
+400k 10  910178037 66836d60196cfb752dd561c96a2b6b677db9ae3573d4ab01d93ecc69dbc2a1b8
+400k 11  858961935 712f457f4c22c246ccafe02eb6f14a8884eb61567e83dc8f4a4fbbf07dee313d
+400k 12  897538428 d3afee83fe8f386daa584be58470ea564c7d586a3ac173676e0a9bd0d25c4961
+400k 13  660222090 4cea15d7940a0274c662d960614b55970ee2b6a32ebe15fdf8c989791fcb93dc
+400k 14  624115815 e18b508655957b15721118ce719f321fd115a14386648ed1b40d796d7952d887
+400k 15  659231129 0745c5fb89d97bf922e80d61c790b7dad0d53f50d0ef0c0d415c3c419cfb177d
+400k 16  659362987 f83ae28d284a871331aa5f4661462cd9a25c40bb23155b28bc9388e05d65f79c
+400k 17  629148768 2c1a4448ba0847245d353f4c36f8f4962bf382d51a99a46332944f7564639362
+400k 18  586121097 2716cf6ff371bc80ac382524edd3b2fbc195918101d9bc2f74dc1e68acadfbaa
+400k 19  501278419 5259d2b7bfe144f3b33f1f480f95801a445148858751a725de3ea032494ab7fc
+400k 20  509515355 0fd91dfd283657bc8ee593a18ef4e96d129b8474999582d91704778be932111d
+400k 21  320858701 6b998c5c372155c75f756d1943ae7846b0d7ca8f0f88f8221c20611210bc8fee
+400k 22  347528741 76d190288d582293c75a46a188e02bbee5896cf936232acbd2b3dc444aa016bf
+1m    1 2174737144 2081e4c4280df35b4acf0f8176f5b6335027f2079820586bf705ec2902029dc2
+1m    2 2054426732 3b055c071de19ba7c9e8ad9158b73c89315c4a1653c21d7f9878283a0acd5531
+1m    3 1734355163 ca4fc17cd3558b6457e3b9e52791d46c1b36ebc8d087d6c2530616cd64f55556
+1m    4 1681428687 bbb90a3a6ac22686d07b20fd13c10a9ec37c75b18d82fc7754dcdd58a53467b1
+1m    5 1599952869 dbe135c07434957a971671b571ef093782df21f00b13497a0684c238839d93f5
+1m    6 1516452106 abdb1f46566c9ea0a47ef583dc064c363801ab0be9289d617008041729ca6189
+1m    7 1455871400 d3eb3a220d9d29375751be63ecda0e06c45a1994dbc3788dacfc309f7a70d16f
+1m    8 1330761938 8da2356f6f0f52c139ff3a34af66293f870c112202c61f91219d26a10ccbbd22
+1m    9 1295981370 1cebabf401d9cd929c071641ae9673f9f478c478e226c2c7f4dfa939f948cd11
+1m   10 1316210492 fae268538e4d215c85ebdecc03b7043f6e05285a31a68627889a37a9d0609834
+1m   11 1252116694 27bfbaa1fc4c8ac304e169b2eb4acbc69ce3759295eebd5d9c83a8bde4782749
+1m   12 1299911219 5dab0c8a1a02479b67ddfc9d076940dbf073e611e7cf96e4b29f80bdd5f21957
+1m   13  981572886 852d23789cafeb56842a1f26efda8307cc9b62eff4f362325fa79993126bcc44
+1m   14  943492414 eadaf884a80aef5bb18f7b5f19324b7c8bf065935e4c8e56e2c755563a051063
+1m   15  997577474 31d2b5643c35fe631df3331f1d993dc53079f7edb03817636cca5fec7d654b99
+1m   16  986409929 cacdffa804f6f5708968f2f06877837d48694e6112b07387a8b8096f55a50cda
+1m   17  958105874 5532804e97650748f90b44ffd24b9a0ae03bda9b0b5b3324a573dd4c6d040c40
+1m   18  898212251 8444f93a7022723318cee556bc6c0fa607efbfd3dc3c0c032aa46c6f1b23026f
+1m   19  781141415 5d270cec9e89fd7f708b556604fcc3bf206c49e1b7088bff7f40eb0a6e4c382c
+1m   20  796323380 162cf28f78310863b9a6f6d36a43268a274d85e85ce73e92749b612bbb1cb017
+1m   21  543779838 19d8ccac3661dd4a7b05d9fbafc51caae45cf85f7798fe06fd915153dc2e2842
+1m   22  583133948 97aad705aa5db1e1187b9ed4fee14eeded017472de3acbfa78cd4a175d34d8cc
+kgp   1  400145836 34b380c764e98def2452c4bcf74cfec93ee35998f7e2fdcfeff22a47df2ae6fe
+kgp   2  410894932 b1b623d7df40a3088a08c7b4058b579597bce5119364b07c8e79ffbf6de02a34
+kgp   3  335087167 f47abfb941a86416eae745b14ff1ed6d6e0767faa9fd0ec1979ccb9991ec9bf7
+kgp   4  322717659 6f034978ef61578e879da8399793441d078707bd0fd20254afc9bd236a6d7fa1
+kgp   5  303578500 c48e6bcc52d4b9d31a8be4775216864abc4cc63708317e6988ad5b5de3b40dac
+kgp   6  290418424 60d861627beba4f1aa1d77ae24f14e0dba686884c14571588ecfacca1e5c2256
+kgp   7  288416899 2baa913e6db092e322784e093122af32a1e0603f29a6b17808b5716749ea327f
+kgp   8  260267187 9dda6d2e6bd8cad0e839bc9e385905528b6a88a9081872764d532a10b95e41a6
+kgp   9  227489664 811a635e308ced0a774b05432b5b54cabcca8e52f0b941d86e21c98d1bb41775
+kgp  10  245445891 9cd518203f1327453b72e51c18678dd2cef04b51fe4791b55db3b525df65efda
+kgp  11  231492109 13551296602fd80b6d4c4b5bd0ed1830c77718873d092802257cc1f50ddfd49e
+kgp  12  232884564 4ae60eb0f757b3c6aed1bbf1e9233de0ab2737d10f76ca6043ec2c63f91aa1e1
+kgp  13  173925297 391a20bea73720463f880457388bdd631839630af005832130c91e745487c91f
+kgp  14  160778656 158866e4abd1d3d9a8dc4b54df7ef3d364af14c8e3564dac3694ef115484c4b2
+kgp  15  156846193 f28b7336130c3ab341d7578f8c1e9c816c5b3318a7b05466567d31e3eaaa008f
+kgp  16  172442791 6f4a7fa9055e33019dea865194fb0057808c5f27058784de4aecc1bd0e148d1f
+kgp  17  156788522 333b420b7af8267a16db082d19e937276cf9207abc43a403d4e763dd66d347f1
+kgp  18  140377482 70468d696d59192a43ceeb09f080f835fc029a64c073447213dfcebb422b7285
+kgp  19  129311504 22f33bbcacd2aafb76a459f75c210563e258967f4f58f6fc4f4483199e224e91
+kgp  20  121154692 3f2fcf69ab3c07f737b06407853f17d7addb7746887d306ec0988da8ef8fb3af
+kgp  21   77003895 eb2eb81cdbd93119f9543bc0ee14c0afec51be8273bcdc2a6546f43815c14797
+kgp  22   83605390 182159f0226af199897ecbad18807260cfd183e6c9d3921f3b7f164f6402aa17
+GRGS

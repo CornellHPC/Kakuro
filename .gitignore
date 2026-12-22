@@ -18,3 +18,4 @@ docs/*
 /*.pdf
 *.tex
 *.bib
+.DS_Store
