@@ -18,14 +18,17 @@ This repository contains the CSL kernels and host tools:
 
 ## Citation
 
-To cite our work or to know more about our methods, please refer to:
+To cite our work or to know more about our methods, please cite and refer to [our arXiv preprint](https://arxiv.org/abs/2612.36239):
 
 ```
 @misc{kakuro2026,
   title  = {Sparse Triangular Solves on the Genotype Representation Graph at Wafer Scale},
   author = {Margarian, Arman and Zhou, Jefferson and Sun, Zenchang and Li, Yifan and Sun, Qingyao and Burchard, Luk and Zhao, Max Xiaohang and Guidi, Giulia},
   year   = {2026},
-  note   = {TODO: add arXiv identifier or venue}
+  eprint = {2612.36239},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.DC},
+  url    = {https://arxiv.org/abs/2612.36239}
 }
 ```
 
